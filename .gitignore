@@ -1,0 +1,29 @@
+# Lista blanca estricta: ignora todo el contenido del USB E:\IA por defecto
+# (evita subir accidentalmente modelos GGUF de 30+ GB, binarios CUDA, logs, backups o proyectos ajenos)
+/*
+*.bak*
+*.prev*
+*.new*
+*.log
+
+# Archivos rastreados del proyecto Qwen4 Launcher
+!/.gitignore
+!/README.md
+!/AGENTS.md
+!/Qwen4.ico
+!/chat.html
+!/build.ps1
+!/auto-sync-git.ps1
+
+!/src/
+/src/*
+!/src/Qwen4Launcher.cs
+
+!/bench/
+/bench/*
+!/bench/start_qwen4.ps1
+!/bench/CONCLUSION_llama-server.md
+
+!/docs/
+/docs/*
+!/docs/*.md
