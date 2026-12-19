@@ -604,7 +604,7 @@ namespace Qwen4Launcher
                 "Qwen4-35B-A3B UD-IQ3_XXS (Original)",
                 "Muse Glimmer 1.5 30B IQ3_S (Sin censura + DFlash-2)"
             });
-            _cmbModel.SelectedIndex = 0;
+            _cmbModel.SelectedIndex = 2;
 
             _lblReparto = new Label();
             _lblReparto.Text = "Perfil:";
@@ -615,7 +615,7 @@ namespace Qwen4Launcher
             _cmbNcmoe.DropDownStyle = ComboBoxStyle.DropDownList;
             _cmbNcmoe.SetBounds(170, 140, 454, 24);
             _cmbNcmoe.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            PopulateProfileItems(0, 0);
+            PopulateProfileItems(2, 0);
             _cmbModel.SelectedIndexChanged += delegate
             {
                 PopulateProfileItems(_cmbModel.SelectedIndex, _cmbNcmoe.SelectedIndex);
@@ -742,11 +742,11 @@ namespace Qwen4Launcher
                 new int[] { 65536,  18, 2048, 1024, 2560 }
             },
             // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2, 39 capas SWA + 13 full):
-            // Con -ctkd/-ctvd q4_0 y --spec-draft-n-ubatch 32 se liberan ~560 MiB VRAM -> 128K holgado y 192K verificado
+            // Con -ctkd/-ctvd q4_0 y --spec-draft-n-ubatch 32 se liberan ~560 MiB VRAM -> 192K verificado y 128K holgado
             new int[][]
             {
-                new int[] { 131072, 0, 0, 512,  2560 },
                 new int[] { 196608, 0, 0, 512,  2560 },
+                new int[] { 131072, 0, 0, 512,  2560 },
                 new int[] { 65536,  0, 0, 1024, 2560 }
             }
         };
@@ -767,8 +767,8 @@ namespace Qwen4Launcher
             },
             new string[]
             {
-                "128K - recomendado Hermes (~175 tok/s, DFlash n12, +530 MiB libres)",
-                "192K - contexto amplio (~175 tok/s, verificado 128K llenos)",
+                "192K - recomendado Hermes (~120-179 tok/s, DFlash n12, max contexto)",
+                "128K - equilibrado (~175 tok/s, +660 MiB VRAM libre)",
                 "64K - turbo / maximo margen VRAM (~185 tok/s, ub1024)"
             }
         };
