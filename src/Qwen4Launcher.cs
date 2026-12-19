@@ -560,7 +560,7 @@ namespace Qwen4Launcher
             }
 
             _lblTitle = new Label();
-            _lblTitle.Text = "Qwen4 35B-A3B";
+            _lblTitle.Text = "llama cpp launcher";
             _lblTitle.Font = new Font("Segoe UI Semibold", 18F);
             _lblTitle.ForeColor = Color.FromArgb(32, 34, 44);
             _lblTitle.SetBounds(16, 10, 360, 34);
