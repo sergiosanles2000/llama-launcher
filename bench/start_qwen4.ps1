@@ -36,13 +36,13 @@ param(
 )
 
 $Runner = 'E:\IA\bench\runner\llama-server.exe'
-$Model  = if ($ModelPath -and $ModelPath.Trim().Length -gt 0) { $ModelPath } else { 'E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf' }
+$Model  = if ($ModelPath -and $ModelPath.Trim().Length -gt 0) { $ModelPath } else { 'E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf' }
 $Mmproj = 'E:\IA\models\mmproj-qwen4-35b-a3b-bf16.gguf'
 
 # Ajuste dinamico de --cache-ram segun peso del modelo en 32 GB de RAM (evita paginar en C:\pagefile.sys)
 $effCacheRam = if ($CacheRam -gt 0) {
     $CacheRam
-} elseif ($Model -match 'IQ3_XXS') {
+} elseif ($Model -match 'IQ3_XXS|Muse-Glimmer') {
     2560
 } else {
     1536
@@ -71,6 +71,15 @@ if ($isMuse) {
             '--spec-draft-n-ubatch', '32',
             '--spec-draft-n-max', '4'
         )
+        $specLabel = 'dflash(dub=32,n4)'
+    } else {
+        # IQ4_XS 100% GPU (53/53 capas): speculative decoding 0-VRAM ngram-simple (+15-20% vel sin tocar VRAM)
+        $srvArgs += @(
+            '--spec-type', 'ngram-simple',
+            '--spec-ngram-simple-size-n', '4',
+            '--spec-ngram-simple-size-m', '16'
+        )
+        $specLabel = 'ngram-simple(n4,m16)'
     }
     $batchSize = [Math]::Max($Ubatch, 1024)
     $srvArgs += @(
@@ -83,7 +92,7 @@ if ($isMuse) {
         '--temp', '0.7',
         '--jinja'
     )
-    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=q4_0/q4_0 dkv=q4_0 b=$batchSize ub=$Ubatch dub=32 dmax=4 temp=0.7 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=q4_0/q4_0 b=$batchSize ub=$Ubatch spec=$specLabel temp=0.7 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
 } else {
     if ($Ncmoe -ge 41) {
         $srvArgs += '--cpu-moe'

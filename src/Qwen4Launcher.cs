@@ -600,11 +600,10 @@ namespace Qwen4Launcher
             _cmbModel.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
             _cmbModel.Items.AddRange(new object[]
             {
-                "Qwen4-35B-A3B Heretic-v3 UD-IQ4_XS (Sin censura)",
-                "Qwen4-35B-A3B UD-IQ3_XXS (Original)",
-                "Muse Glimmer 1.5 30B IQ3_S (Sin censura + DFlash-2)"
+                "Muse Glimmer 1.5 30B IQ4_XS (Sin censura - 4 bits)",
+                "Qwen4-35B-A3B UD-IQ3_XXS (Original)"
             });
-            _cmbModel.SelectedIndex = 2;
+            _cmbModel.SelectedIndex = 0;
 
             _lblReparto = new Label();
             _lblReparto.Text = "Perfil:";
@@ -615,7 +614,7 @@ namespace Qwen4Launcher
             _cmbNcmoe.DropDownStyle = ComboBoxStyle.DropDownList;
             _cmbNcmoe.SetBounds(170, 140, 454, 24);
             _cmbNcmoe.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-            PopulateProfileItems(2, 0);
+            PopulateProfileItems(0, 0);
             _cmbModel.SelectedIndexChanged += delegate
             {
                 PopulateProfileItems(_cmbModel.SelectedIndex, _cmbNcmoe.SelectedIndex);
@@ -719,35 +718,27 @@ namespace Qwen4Launcher
 
         private static readonly string[] ModelPaths = new string[]
         {
-            @"E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS-00001-of-00002.gguf",
-            @"E:\IA\models\Qwen4-35B-A3B-UD-IQ3_XXS\Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf",
-            @"E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S.gguf"
+            @"E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf",
+            @"E:\IA\models\Qwen4-35B-A3B-UD-IQ3_XXS\Qwen4-35B-A3B-UD-IQ3_XXS-00001-of-00002.gguf"
         };
 
         // Columnas: { Ctx, Ncmoe, MoeCacheMiB, Ubatch, CacheRamMiB }
         private static readonly int[][][] ProfilesByModel = new int[][][]
         {
-            // UD-IQ4_XS (~19.6 GB shard 1 + 11.0 GB PLE): CacheRam 1536 MiB evita paginar en C:\pagefile.sys con 32 GB RAM
+            // Muse Glimmer 1.5 30B Uncensored IQ4_XS (14.17 GiB, 53/53 capas 100% GPU, sin DFlash + ngram-simple 0-VRAM):
+            // ub=256 libera +135 MiB VRAM -> 128K deja ~500-560 MiB libres, 2.350 t/s prefill, ~50-55 t/s gen (KL 0.02357 < Q4_K_M)
             new int[][]
             {
-                new int[] { 131072, 24, 2048, 1024, 1536 },
-                new int[] { 196608, 24, 2048, 512,  1536 },
-                new int[] { 65536,  22, 2048, 1024, 1536 }
+                new int[] { 131072, 0, 0, 256, 2560 },
+                new int[] { 163840, 0, 0, 256, 2560 },
+                new int[] { 65536,  0, 0, 512, 2560 }
             },
-            // UD-IQ3_XXS (~16.4 GB shard 1 + 11.0 GB PLE): 3.1 GB mas ligero en RAM -> CacheRam 2560 MiB y menos capas en CPU
+            // Qwen4-35B-A3B UD-IQ3_XXS (~16.4 GB shard 1 + 11.0 GB PLE): CacheRam 2560 MiB, 21 capas MoE en CPU
             new int[][]
             {
                 new int[] { 131072, 21, 2048, 1024, 2560 },
                 new int[] { 196608, 21, 2048, 512,  2560 },
                 new int[] { 65536,  18, 2048, 1024, 2560 }
-            },
-            // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2, 39 capas SWA + 13 full):
-            // 128K con KV q4_0 + draft q4_0 + dub=32 + n_max=8 deja >=650 MiB VRAM libres (evita eviction WDDM al abrir chats en Hermes)
-            new int[][]
-            {
-                new int[] { 131072, 0, 0, 512,  2560 },
-                new int[] { 196608, 0, 0, 512,  2560 },
-                new int[] { 65536,  0, 0, 1024, 2560 }
             }
         };
 
@@ -755,21 +746,15 @@ namespace Qwen4Launcher
         {
             new string[]
             {
-                "128K - recomendado Hermes/OpenCode (~85 tok/s, ub1024)",
-                "192K - contexto amplio (~85 tok/s, ub512)",
-                "64K - turbo (~95 tok/s, ub1024)"
+                "128K - recomendado Hermes (IQ4_XS, ub256, ngram, ~50-55 t/s, +500 MiB)",
+                "160K - contexto amplio (IQ4_XS, ub256, ngram)",
+                "64K - turbo / maximo margen VRAM (IQ4_XS, ub512, +700 MiB)"
             },
             new string[]
             {
                 "128K - recomendado Hermes/OpenCode (~90 tok/s, ub1024)",
                 "192K - contexto amplio (~88 tok/s, ub512)",
                 "64K - turbo (~100 tok/s, ub1024)"
-            },
-            new string[]
-            {
-                "128K - recomendado Hermes (KV q4_0, DFlash n4, temp 0.7)",
-                "192K - contexto amplio (solo con pocas apps GPU abiertas)",
-                "64K - turbo / maximo margen VRAM (+900 MiB libres, ub1024)"
             }
         };
 
