@@ -69,7 +69,7 @@ if ($isMuse) {
             '-md', $draftPath,
             '-ctkd', 'q4_0', '-ctvd', 'q4_0',
             '--spec-draft-n-ubatch', '32',
-            '--spec-draft-n-max', '8'
+            '--spec-draft-n-max', '4'
         )
     }
     $batchSize = [Math]::Max($Ubatch, 1024)
@@ -80,9 +80,10 @@ if ($isMuse) {
         '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
         '--cache-ram', "$effCacheRam",
         '--samplers', 'top_k;top_p;min_p;temperature',
+        '--temp', '0.7',
         '--jinja'
     )
-    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=q4_0/q4_0 dkv=q4_0 b=$batchSize ub=$Ubatch dub=32 dmax=8 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=q4_0/q4_0 dkv=q4_0 b=$batchSize ub=$Ubatch dub=32 dmax=4 temp=0.7 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
 } else {
     if ($Ncmoe -ge 41) {
         $srvArgs += '--cpu-moe'

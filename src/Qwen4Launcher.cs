@@ -767,7 +767,7 @@ namespace Qwen4Launcher
             },
             new string[]
             {
-                "128K - recomendado Hermes (KV q4_0, DFlash n8, +650 MiB libres)",
+                "128K - recomendado Hermes (KV q4_0, DFlash n4, temp 0.7)",
                 "192K - contexto amplio (solo con pocas apps GPU abiertas)",
                 "64K - turbo / maximo margen VRAM (+900 MiB libres, ub1024)"
             }
