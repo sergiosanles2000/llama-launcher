@@ -65,17 +65,24 @@ $srvArgs = @(
 if ($isMuse) {
     $draftPath = Join-Path (Split-Path -Parent $Model) 'dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf'
     if (Test-Path $draftPath) {
-        $srvArgs += @('-md', $draftPath)
+        $srvArgs += @(
+            '-md', $draftPath,
+            '-ctkd', 'q4_0', '-ctvd', 'q4_0',
+            '--spec-draft-n-ubatch', '32',
+            '--spec-draft-n-max', '12'
+        )
     }
+    $batchSize = [Math]::Max($Ubatch, 1024)
     $srvArgs += @(
         '--fit', 'off', '--load-mode', 'none',
         '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0',
-        '--flash-attn', 'on', '-b', "$Ubatch", '-ub', "$Ubatch", '-bs',
+        '--flash-attn', 'on', '-b', "$batchSize", '-ub', "$Ubatch", '-bs',
         '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
         '--cache-ram', "$effCacheRam",
+        '--samplers', 'top_k;top_p;min_p;temperature',
         '--jinja'
     )
-    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx ub=$Ubatch cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx b=$batchSize ub=$Ubatch dub=32 dmax=12 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
 } else {
     if ($Ncmoe -ge 41) {
         $srvArgs += '--cpu-moe'
