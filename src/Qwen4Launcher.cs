@@ -732,25 +732,20 @@ namespace Qwen4Launcher
             {
                 new int[] { 131072, 24, 2048, 1024, 1536 },
                 new int[] { 196608, 24, 2048, 512,  1536 },
-                new int[] { 262144, 25, 2048, 512,  1536 },
-                new int[] { 65536,  22, 2048, 1024, 1536 },
-                new int[] { 32768,  20, 2048, 1024, 1536 }
+                new int[] { 65536,  22, 2048, 1024, 1536 }
             },
             // UD-IQ3_XXS (~16.4 GB shard 1 + 11.0 GB PLE): 3.1 GB mas ligero en RAM -> CacheRam 2560 MiB y menos capas en CPU
             new int[][]
             {
                 new int[] { 131072, 21, 2048, 1024, 2560 },
                 new int[] { 196608, 21, 2048, 512,  2560 },
-                new int[] { 262144, 22, 2048, 512,  2560 },
-                new int[] { 65536,  18, 2048, 1024, 2560 },
-                new int[] { 32768,  16, 2048, 1024, 2560 }
+                new int[] { 65536,  18, 2048, 1024, 2560 }
             },
-            // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2): 100% VRAM con KV q4_0
+            // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2): 128K verificado a ~78 tok/s
             new int[][]
             {
-                new int[] { 65536,  0, 0, 1024, 2560 },
                 new int[] { 131072, 0, 0, 512,  2560 },
-                new int[] { 32768,  0, 0, 1024, 2560 }
+                new int[] { 65536,  0, 0, 1024, 2560 }
             }
         };
 
@@ -758,25 +753,20 @@ namespace Qwen4Launcher
         {
             new string[]
             {
-                "128K - recomendado Hermes/OpenCode (~85 tok/s, lectura ~1.900 tok/s, ub1024)",
-                "192K - contexto amplio (~85 tok/s, lectura ~1.150 tok/s, ub512)",
-                "256K - contexto largo (nc25, ub512)",
-                "64K - turbo ~95 tok/s (chat ligero sin Hermes, nc22, ub1024)",
-                "32K - maxima velocidad ~102+ tok/s (chat ligero sin Hermes, nc20, ub1024)"
+                "128K - recomendado Hermes/OpenCode (~85 tok/s, ub1024)",
+                "192K - contexto amplio (~85 tok/s, ub512)",
+                "64K - turbo (~95 tok/s, ub1024)"
             },
             new string[]
             {
-                "128K - recomendado Hermes/OpenCode (~90 tok/s, lectura ~2.100 tok/s, ub1024)",
-                "192K - contexto amplio (~88 tok/s, lectura ~1.300 tok/s, ub512)",
-                "256K - contexto largo (nc22, ub512)",
-                "64K - turbo ~100 tok/s (chat ligero sin Hermes, nc18, ub1024)",
-                "32K - maxima velocidad ~112 tok/s (chat ligero sin Hermes, nc16, ub1024)"
+                "128K - recomendado Hermes/OpenCode (~90 tok/s, ub1024)",
+                "192K - contexto amplio (~88 tok/s, ub512)",
+                "64K - turbo (~100 tok/s, ub1024)"
             },
             new string[]
             {
-                "64K - recomendado 16GB VRAM (denso IQ3_S + DFlash-2, ub1024)",
-                "128K - contexto amplio (denso IQ3_S + DFlash-2, KV q4_0, ub512)",
-                "32K - maxima holgura VRAM (denso IQ3_S + DFlash-2, ub1024)"
+                "128K - recomendado Hermes (~78 tok/s, DFlash-2, ub512)",
+                "64K - respaldo ligero (DFlash-2, ub1024)"
             }
         };
 
