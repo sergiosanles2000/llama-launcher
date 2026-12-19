@@ -741,9 +741,10 @@ namespace Qwen4Launcher
                 new int[] { 196608, 21, 2048, 512,  2560 },
                 new int[] { 65536,  18, 2048, 1024, 2560 }
             },
-            // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2): 128K verificado a ~78 tok/s
+            // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2): 100K evita el borde de WDDM (16GB VRAM)
             new int[][]
             {
+                new int[] { 102400, 0, 0, 512,  2560 },
                 new int[] { 131072, 0, 0, 512,  2560 },
                 new int[] { 65536,  0, 0, 1024, 2560 }
             }
@@ -765,7 +766,8 @@ namespace Qwen4Launcher
             },
             new string[]
             {
-                "128K - recomendado Hermes (~78 tok/s, DFlash-2, ub512)",
+                "100K - recomendado Hermes (DFlash-2, mas margen VRAM, ub512)",
+                "128K - contexto maximo (DFlash-2, muy justo en 16GB VRAM, ub512)",
                 "64K - respaldo ligero (DFlash-2, ub1024)"
             }
         };
