@@ -63,14 +63,11 @@ $srvArgs = @(
 )
 
 if ($isMuse) {
-    $museKvK = if ($Ctx -le 131072) { 'q8_0' } else { 'q4_0' }
-    $museKvV = 'q4_0'
-    $draftKv = if ($Ctx -le 131072) { 'q8_0' } else { 'q4_0' }
     $draftPath = Join-Path (Split-Path -Parent $Model) 'dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf'
     if (Test-Path $draftPath) {
         $srvArgs += @(
             '-md', $draftPath,
-            '-ctkd', $draftKv, '-ctvd', $draftKv,
+            '-ctkd', 'q4_0', '-ctvd', 'q4_0',
             '--spec-draft-n-ubatch', '32',
             '--spec-draft-n-max', '8'
         )
@@ -78,14 +75,14 @@ if ($isMuse) {
     $batchSize = [Math]::Max($Ubatch, 1024)
     $srvArgs += @(
         '--fit', 'off', '--load-mode', 'none',
-        '--cache-type-k', $museKvK, '--cache-type-v', $museKvV,
+        '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0',
         '--flash-attn', 'on', '-b', "$batchSize", '-ub', "$Ubatch", '-bs',
         '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
         '--cache-ram', "$effCacheRam",
         '--samplers', 'top_k;top_p;min_p;temperature',
         '--jinja'
     )
-    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=$museKvK/$museKvV dkv=$draftKv b=$batchSize ub=$Ubatch dub=32 dmax=8 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx kv=q4_0/q4_0 dkv=q4_0 b=$batchSize ub=$Ubatch dub=32 dmax=8 cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
 } else {
     if ($Ncmoe -ge 41) {
         $srvArgs += '--cpu-moe'

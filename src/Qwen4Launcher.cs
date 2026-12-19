@@ -742,7 +742,7 @@ namespace Qwen4Launcher
                 new int[] { 65536,  18, 2048, 1024, 2560 }
             },
             // Muse Glimmer 1.5 30B Uncensored IQ3_S (~11.66 GB denso + ~1.75 GB DFlash-2, 39 capas SWA + 13 full):
-            // 128K usa K=q8_0/V=q4_0 + draft q8_0 + n_max=8 (maxima precision/acierto y velocidad estable sin roces WDDM)
+            // 128K con KV q4_0 + draft q4_0 + dub=32 + n_max=8 deja >=650 MiB VRAM libres (evita eviction WDDM al abrir chats en Hermes)
             new int[][]
             {
                 new int[] { 131072, 0, 0, 512,  2560 },
@@ -767,9 +767,9 @@ namespace Qwen4Launcher
             },
             new string[]
             {
-                "128K - recomendado pro (K q8_0/V q4_0, DFlash n8, max acierto y vel)",
-                "192K - contexto maximo (KV q4_0, DFlash n8)",
-                "64K - turbo / maximo margen VRAM (K q8_0/V q4_0, ub1024)"
+                "128K - recomendado Hermes (KV q4_0, DFlash n8, +650 MiB libres)",
+                "192K - contexto amplio (solo con pocas apps GPU abiertas)",
+                "64K - turbo / maximo margen VRAM (+900 MiB libres, ub1024)"
             }
         };
 
