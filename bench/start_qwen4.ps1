@@ -52,30 +52,50 @@ $effCacheRam = if ($CacheRam -gt 0) {
 $logThreads  = [Math]::Max(8, [Environment]::ProcessorCount)
 $physThreads = [Math]::Max(4, [int]($logThreads / 2))
 
+$isMuse = ($Model -match 'Muse-Glimmer')
+$alias  = if ($isMuse) { 'muse-glimmer-1.5-30b' } else { 'qwen4-35b-a3b' }
+
 $srvArgs = @(
     '--model', $Model, '--port', "$Port", '--host', '127.0.0.1', '--ui',
-    '--alias', 'qwen4-35b-a3b',
+    '--alias', $alias,
     '-c', "$Ctx", '-np', '1',
     '-ngl', '99'
 )
-if ($Ncmoe -ge 41) {
-    $srvArgs += '--cpu-moe'
-} else {
-    $srvArgs += @('--n-cpu-moe', "$Ncmoe")
-}
-$srvArgs += @(
-    '--fit', 'off', '--load-mode', 'none',
-    '--moe-cache-mib', "$MoeCache",
-    '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0',
-    '--flash-attn', 'on', '-b', "$Ubatch", '-ub', "$Ubatch", '-bs',
-    '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
-    '--cache-ram', "$effCacheRam",
-    '--ctx-checkpoints', '16', '--checkpoint-min-step', '2048',
-    '--samplers', 'top_k;top_p;min_p;temperature',
-    '--jinja', '--temp', '1.0', '--top-p', '0.95', '--top-k', '20', '--min-p', '0'
-)
-if (-not $NoVision) { $srvArgs += @('--mmproj', $Mmproj, '--no-mmproj-offload') }
-if ($Mtp) { $srvArgs += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '2') }
 
-Write-Host "Qwen4-35B-A3B | ctx=$Ctx ncmoe=$Ncmoe cache=$MoeCache ub=$Ubatch cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+if ($isMuse) {
+    $draftPath = Join-Path (Split-Path -Parent $Model) 'dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf'
+    if (Test-Path $draftPath) {
+        $srvArgs += @('-md', $draftPath)
+    }
+    $srvArgs += @(
+        '--fit', 'off', '--load-mode', 'none',
+        '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0',
+        '--flash-attn', 'on', '-b', "$Ubatch", '-ub', "$Ubatch", '-bs',
+        '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
+        '--cache-ram', "$effCacheRam",
+        '--jinja'
+    )
+    Write-Host "Muse-Glimmer-1.5-30B | ctx=$Ctx ub=$Ubatch cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+} else {
+    if ($Ncmoe -ge 41) {
+        $srvArgs += '--cpu-moe'
+    } else {
+        $srvArgs += @('--n-cpu-moe', "$Ncmoe")
+    }
+    $srvArgs += @(
+        '--fit', 'off', '--load-mode', 'none',
+        '--moe-cache-mib', "$MoeCache",
+        '--cache-type-k', 'q4_0', '--cache-type-v', 'q4_0',
+        '--flash-attn', 'on', '-b', "$Ubatch", '-ub', "$Ubatch", '-bs',
+        '-t', "$physThreads", '-tb', "$logThreads", '--prio', '1',
+        '--cache-ram', "$effCacheRam",
+        '--ctx-checkpoints', '16', '--checkpoint-min-step', '2048',
+        '--samplers', 'top_k;top_p;min_p;temperature',
+        '--jinja', '--temp', '1.0', '--top-p', '0.95', '--top-k', '20', '--min-p', '0'
+    )
+    if (-not $NoVision) { $srvArgs += @('--mmproj', $Mmproj, '--no-mmproj-offload') }
+    if ($Mtp) { $srvArgs += @('--spec-type', 'draft-mtp', '--spec-draft-n-max', '2') }
+    Write-Host "Qwen4-35B-A3B | ctx=$Ctx ncmoe=$Ncmoe cache=$MoeCache ub=$Ubatch cram=$effCacheRam t=$physThreads/$logThreads | endpoint http://127.0.0.1:$Port/v1"
+}
+
 & $Runner @srvArgs
