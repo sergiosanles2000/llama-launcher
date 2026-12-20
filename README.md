@@ -1,26 +1,22 @@
-# Qwen4 Launcher (`Qwen4.exe`) — `llama.cpp` Optimizado en Windows 11
+# Llama Launcher (`LlamaLauncher.exe`) — `llama.cpp` Optimizado en Windows 11
 
-Lanzador ultraligero en C# nativo (`~70 KB`, **0 MiB de VRAM**) y script de arranque (`bench/start_qwen4.ps1`) para ejecutar **Qwen4-35B-A3B** (`UD-IQ4_XS` y `UD-IQ3_XXS`, arquitectura híbrida recurrente `qwen4exp`) sobre `llama-server.exe` desde un SSD externo USB (`E:\IA`) a **85–112 tok/s**.
+Lanzador nativo en tema oscuro (C# 5.0, dirigido por `configs.json`, **0 MiB de VRAM**) para ejecutar **Muse Glimmer 1.5 30B `IQ4_XS`** (100 % GPU) y **Qwen4-35B-A3B `UD-IQ3_XXS`** (MoE + visión) sobre **`llama.cpp b13554` (CUDA 13.5, Clang 22.1.8)** desde el SSD USB externo `E:\IA`.
 
-Toda la memoria técnica detallada (fórmulas de VRAM/RAM, pruebas descartadas y decisiones de arquitectura) está integrada directamente en la cabecera de [`src/Qwen4Launcher.cs`](src/Qwen4Launcher.cs) y los benchmarks históricos en [`bench/CONCLUSION_llama-server.md`](bench/CONCLUSION_llama-server.md).
+Toda la memoria técnica detallada (hardware, benchmarks A/B y pruebas descartadas) está en la cabecera de [`src/LlamaLauncher.cs`](src/LlamaLauncher.cs) y en [`CHANGELOG_MEMORIA.md`](CHANGELOG_MEMORIA.md).
 
-## Hardware calibrado
-- **CPU**: AMD Ryzen 7 9700X (Zen 5, 8 núcleos físicos / 16 hilos SMT, AVX-512 nativo, `ggml-cpu-zen4.dll`)
-- **GPU**: NVIDIA GeForce RTX 5080 (`16.303 MiB` GDDR7, PCIe 5.0 x16, CUDA 13.5)
-- **RAM**: 32 GB DDR5 (`31,1 GiB` utilizables)
-- **Almacenamiento**: SSD USB 3.2 Gen 2 dedicado a IA (`E:\IA`) para ahorrar espacio y evitar escrituras/desgaste (TBW) en los SSD NVMe internos (`C:` y `D:`)
-
-## Optimizaciones clave activas
-1. **`--load-mode none` + `--moe-cache-mib 2048` + `--n-cpu-moe`**: carga secuencial única desde el USB al iniciar, 0 lecturas USB al chatear y caché LRU de 2 GB en VRAM con subida DMA por PCIe 5.0.
-2. **Techo dinámico de `--cache-ram` (`1536 MiB` en `IQ4_XS` / `2560 MiB` en `IQ3_XXS`)**: evita superar los 31,1 GiB de RAM física y elimina las escrituras de paginación en `C:\pagefile.sys`.
-3. **Checkpoints SSM recurrentes finos (`--ctx-checkpoints 16 --checkpoint-min-step 2048`)**: reduce los reprocesados tras ediciones o subagentes a `<1,8 s` usando la mitad de RAM que los 32 checkpoints por defecto.
-4. **Hilos asimétricos Zen 5 (`-t 8 -tb 16 --prio 1`) + Escudo Win32 Anti-EcoQoS**: 8 núcleos físicos en generación 1-token, 16 hilos SMT en lectura de prompts largos y desactivación automática de *Efficiency Mode (Power Throttling)* de Windows 11 sobre `llama-server.exe`.
-5. **Cadena rápida de *samplers* (`--samplers "top_k;top_p;min_p;temperature"` + `-bs`)**: recorta `~248.000` logits a `20` en el primer paso cuando la gramática de herramientas fuerza *sampling* en CPU.
-6. **Sincronización de compactación con Hermes Agent y OpenCode**: ver [`docs/CLIENT_CONFIGS.md`](docs/CLIENT_CONFIGS.md).
+## Hardware y optimizaciones clave
+- **CPU**: AMD Ryzen 7 9700X (Zen 5, 8C/16T AVX-512) con hilos asimétricos `-t 8 -tb 16 --prio 1` + escudo Win32 Anti-EcoQoS (`NativeBoost`).
+- **iGPU Offload (`bench/optimize_igpu_vram.ps1`)**: 544 ejecutables secundarios desviados a la iGPU **AMD Radeon(TM) Graphics** (`GpuPreference=1`), reduciendo el uso base de la RTX 5080 de **1.137 MiB → 546 MiB (−591 MiB liberados)**.
+- **GPU**: NVIDIA GeForce RTX 5080 (Blackwell `sm_120`, 16.303 MiB GDDR7, `CUDA_VISIBLE_DEVICES=0`).
+- **RAM**: 32 GB DDR5-6000 (`--cache-ram 2560` para evitar paginación en `C:\pagefile.sys`).
+- **SSD USB `E:\IA`**: regla inviolable, todos los modelos GGUF viven exclusivamente en `E:\IA\models`.
+- **Muse Glimmer 1.5 30B `IQ4_XS` (`b13554`, `128K`, `ub256`, `KV q4_0`, `ngram-mod 16/16/32`)**:
+  - Prosa española + *tools*: **53.42 tok/s**
+  - Edición/refactorización de código + *tools*: **74.22 tok/s** (100 % aceptación de borradores)
+  - Prefill (10.8K tokens): **2.451 tok/s**
+  - VRAM libre bajo carga: **~619 MiB** | Recarga en caliente: **2.3 s**
 
 ## Compilar y sincronizar con GitHub
-Ejecutar [`build.ps1`](build.ps1) recompila `Qwen4.exe` con el compilador nativo de Windows (`csc.exe`, sin necesitar Visual Studio) y sube automáticamente cualquier cambio al repositorio privado de GitHub:
-
 ```powershell
-powershell -ExecutionPolicy Bypass -File E:\IA\build.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File E:\IA\build.ps1 -CommitMessage "descripcion"
 ```

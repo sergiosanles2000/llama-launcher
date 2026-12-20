@@ -6,22 +6,25 @@
 *.new*
 *.log
 
-# Archivos rastreados del proyecto Qwen4 Launcher
+# Archivos rastreados del proyecto Llama Launcher
 !/.gitignore
 !/README.md
 !/AGENTS.md
-!/Qwen4.ico
+!/CHANGELOG_MEMORIA.md
+!/LlamaLauncher.ico
+!/configs.json
 !/chat.html
 !/build.ps1
 !/auto-sync-git.ps1
 
 !/src/
 /src/*
-!/src/Qwen4Launcher.cs
+!/src/LlamaLauncher.cs
 
 !/bench/
 /bench/*
-!/bench/start_qwen4.ps1
+!/bench/start_llama.ps1
+!/bench/optimize_igpu_vram.ps1
 !/bench/CONCLUSION_llama-server.md
 
 !/docs/

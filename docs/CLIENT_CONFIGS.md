@@ -1,73 +1,30 @@
-# Configuraciones óptimas de clientes locales (Hermes Agent y OpenCode)
+# Configuraciones óptimas de clientes locales (Hermes Agent, OpenCode y Chat Web)
 
-Referencia de los parámetros aplicados en el PC para trabajar contra `http://127.0.0.1:8080/v1` con 1 solo slot (`-np 1`) y el perfil predeterminado **`128K` (`-c 131072 -ub 1024`)**.
+Referencia de los parámetros aplicados en el PC para trabajar contra `http://127.0.0.1:8080/v1` con 1 solo slot (`-np 1`) y el perfil por defecto **`muse-iq4-128k` (`-c 131072 -ub 256 --spec-type ngram-mod`)**.
+
+> **Nota crítica de plantilla Jinja (Muse Glimmer 1.5):** Muse Glimmer **NO** admite `reasoning_effort: "none"` (devuelve HTTP 500). Los valores válidos son `low`, `medium`, `high` y `xhigh`.
 
 ---
 
 ## 1. Hermes Agent (`%LOCALAPPDATA%\hermes\config.yaml`)
-
-El primer turno de Hermes consume `~30.800` tokens (*system prompt* + 17 toolsets + catálogo de *skills*). Con `128K` (`131.072`), Hermes detecta `n_ctx` automáticamente vía `/props`, deja `~67.500` tokens libres de conversación y compacta al **75 % (`98.304` tokens)** bajando a `~46K–50K` sin perder el hilo.
-
-Bloque clave en `config.yaml`:
-
-```yaml
-compression:
-  enabled: true
-  in_place: true
-  tail_mode: lean
-  prepare_ahead: false          # Evita llamadas en 2o plano que roben el unico slot (-np 1)
-  progress_notices: true
-  min_tail_user_messages: 3     # Mantiene literales los ultimos 3 mensajes del usuario
-  protect_last_n: 20
-  max_attempts: 5
-
-auxiliary:
-  compression:
-    reasoning_effort: none      # Compacta en ~12-15 s sin gastar miles de tokens en <think>
-    timeout: 300
-  title_generation:
-    enabled: true
-    model_upgrade_enabled: false # Titulos instantaneos sin expulsar la conversacion del slot 0
-  approval:
-    reasoning_effort: none
-  goal_judge:
-    reasoning_effort: none
-```
-
-> **Nota importante**: En `ui-preferences.json` / selector de Hermes, no usar nunca `effort: "minimal"` (la plantilla Jinja de Qwen4 solo soporta `none`, `low`, `high`, `xhigh`).
+- `model.default: muse-glimmer-1.5-30b`
+- `agent.reasoning_effort: low`
+- `compression.threshold_tokens: 95000`, `proactive_prune_tokens: 75000`, `prepare_ahead: false`, `idle_compact_after_seconds: 0`, `min_tail_user_messages: 3`.
+- `auxiliary.compression.reasoning_effort: low`, `auxiliary.title_generation.enabled: false`, `auxiliary.approval.reasoning_effort: low`, `auxiliary.goal_judge.reasoning_effort: low`.
+- `platform_toolsets.cli`: 11 toolsets activos (retirados `delegation`, `image_gen`, `tts`, `cronjob`, `connections`, `vision` para evitar que tareas en 2º plano expulsen el slot único `-np 1`).
 
 ---
 
 ## 2. OpenCode (`~/.config/opencode/opencode.json`)
+- Registrados ambos modelos en `providers.llama.models`:
+  - **`muse-glimmer-1.5-30b`** (`limit.context: 131072`, `limit.output: 16384`, variantes `low`/`medium`/`high`/`xhigh`).
+  - **`qwen4-35b-a3b`** (`limit.context: 131072`, `limit.output: 16384`, variantes `none`/`low`/`high`/`xhigh`).
+- `compaction`: `auto: true`, `buffer: "20%"`, `keep.tokens: 20000`.
+- Desde `LlamaLauncher.exe`, marcar **Sincronizar OpenCode** actualiza `limit.context` automáticamente al iniciar un perfil diferente (p. ej. `160K` o `192K`).
 
-A diferencia de Hermes, OpenCode **no** consulta `/props` dinámicamente, por lo que `limit.context` debe coincidir con `131072` (`128K`) para autocompactar a `~104.800` tokens (compatible tanto con el perfil `128K` como con `192K` y `256K`):
+---
 
-```json
-{
-  "model": "llama/qwen4-35b-a3b",
-  "compaction": {
-    "auto": true,
-    "buffer": "20%",
-    "keep": {
-      "tokens": 20000
-    }
-  },
-  "providers": {
-    "llama": {
-      "settings": {
-        "baseURL": "http://127.0.0.1:8080/v1",
-        "chunkTimeout": false
-      },
-      "models": {
-        "qwen4-35b-a3b": {
-          "modelID": "qwen4-35b-a3b",
-          "limit": {
-            "context": 131072,
-            "output": 16384
-          }
-        }
-      }
-    }
-  }
-}
-```
+## 3. Chat Web (`E:\IA\chat.html`)
+- Servido en `http://127.0.0.1:8081/` por `LlamaLauncher.exe` (recargado desde disco en cada visita).
+- Detecta dinámicamente el alias y `n_ctx` real consultando `/v1/models` y `/props`.
+- Muestra `Gen t/s`, `Prefill t/s` y `% Spec` por turno y preserva `reasoning_content` en el historial.

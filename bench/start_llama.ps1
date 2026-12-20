@@ -1,0 +1,173 @@
+<#
+.SYNOPSIS
+    Lanzador CLI generico dirigido por datos (configs.json) para llama-server (RTX 5080 + Zen 5).
+#>
+param(
+    [string]$ConfigId = 'muse-iq4-128k',
+    [string]$ModelPath = '',
+    [string]$ConfigsPath = 'E:\IA\configs.json',
+    [int]$Port = 8080,
+    [ValidateSet('auto', 'code', 'off')]
+    [string]$SpecMode = 'auto',
+    [switch]$NoVision,
+    [switch]$SyncOpenCode
+)
+
+$ErrorActionPreference = 'Stop'
+$Runner = 'E:\IA\bench\runner\llama-server.exe'
+
+# Aislar ejecucion CUDA estrictamente en la RTX 5080 (device 0)
+$env:CUDA_VISIBLE_DEVICES = '0'
+
+if (-not (Test-Path -LiteralPath $ConfigsPath)) {
+    throw "No existe el archivo de configs: $ConfigsPath"
+}
+
+$configs = Get-Content -LiteralPath $ConfigsPath -Raw -Encoding UTF8 | ConvertFrom-Json
+$cfg = $configs | Where-Object { $_.id -eq $ConfigId } | Select-Object -First 1
+if (-not $cfg) {
+    throw "No se encontro ConfigId '$ConfigId' en $ConfigsPath"
+}
+
+$effModelPath = if ($ModelPath -and $ModelPath.Trim().Length -gt 0) { $ModelPath } else { [string]$cfg.model_path }
+if (-not (Test-Path -LiteralPath $effModelPath)) {
+    throw "No existe el modelo: $effModelPath"
+}
+
+# Sincronizar contexto de OpenCode si se solicita
+if ($SyncOpenCode) {
+    $ocPath = Join-Path $env:USERPROFILE '.config\opencode\opencode.json'
+    if (Test-Path -LiteralPath $ocPath) {
+        try {
+            $ocJson = Get-Content -LiteralPath $ocPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $alias = [string]$cfg.alias
+            if ($ocJson.providers -and $ocJson.providers.llama -and $ocJson.providers.llama.models -and $ocJson.providers.llama.models.$alias) {
+                $ocJson.providers.llama.models.$alias.limit.context = [int]$cfg.ctx
+                $ocJson | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $ocPath -Encoding UTF8
+                Write-Host "[SyncOpenCode] $alias -> limit.context = $($cfg.ctx)"
+            }
+        } catch {
+            Write-Host "[SyncOpenCode] AVISO: no se pudo actualizar opencode.json: $($_.Exception.Message)"
+        }
+    }
+}
+
+# Hilos asimetricos Zen 5: 8 fisicos en decode 1-token, 16 SMT en prefill por lotes
+$logThreads  = [Math]::Max(8, [Environment]::ProcessorCount)
+$physThreads = [Math]::Max(4, [int]($logThreads / 2))
+
+$loadMode = if ($cfg.load_mode) { [string]$cfg.load_mode } else { 'none' }
+$batchSize = if ($cfg.batch -and [int]$cfg.batch -gt 0) { [int]$cfg.batch } else { [Math]::Max([int]$cfg.ubatch, 1024) }
+
+$srvArgs = @(
+    '--model', $effModelPath,
+    '--port', "$Port",
+    '--host', '127.0.0.1',
+    '--ui',
+    '--alias', [string]$cfg.alias,
+    '-c', "$($cfg.ctx)",
+    '-np', '1',
+    '-ngl', '99'
+)
+
+if ($cfg.type -eq 'moe') {
+    if ([int]$cfg.ncmoe -ge 41) {
+        $srvArgs += '--cpu-moe'
+    } elseif ([int]$cfg.ncmoe -gt 0) {
+        $srvArgs += @('--n-cpu-moe', "$($cfg.ncmoe)")
+    }
+    if ([int]$cfg.moe_cache_mib -gt 0) {
+        $srvArgs += @('--moe-cache-mib', "$($cfg.moe_cache_mib)")
+    }
+}
+
+$srvArgs += @(
+    '--fit', 'off',
+    '--load-mode', $loadMode,
+    '--cache-type-k', [string]$cfg.kv_type_k,
+    '--cache-type-v', [string]$cfg.kv_type_v,
+    '--flash-attn', 'on',
+    '-b', "$batchSize",
+    '-ub', "$($cfg.ubatch)",
+    '-bs',
+    '-t', "$physThreads",
+    '-tb', "$logThreads",
+    '--prio', '1',
+    '--cache-ram', "$($cfg.cache_ram_mib)",
+    '--jinja'
+)
+
+if ($cfg.ctx_checkpoints -and [int]$cfg.ctx_checkpoints -gt 0) {
+    $srvArgs += @('--ctx-checkpoints', "$($cfg.ctx_checkpoints)", '--checkpoint-min-step', "$($cfg.checkpoint_min_step)")
+}
+
+if ($cfg.samplers -and ([string]$cfg.samplers).Trim().Length -gt 0) {
+    $srvArgs += @('--samplers', [string]$cfg.samplers)
+    if ($null -ne $cfg.temp -and [double]$cfg.temp -gt 0) {
+        $srvArgs += @('--temp', "$($cfg.temp)")
+    }
+    if ($null -ne $cfg.top_p) {
+        $srvArgs += @('--top-p', "$($cfg.top_p)")
+    }
+    if ($null -ne $cfg.top_k) {
+        $srvArgs += @('--top-k', "$($cfg.top_k)")
+    }
+    if ($null -ne $cfg.min_p) {
+        $srvArgs += @('--min-p', "$($cfg.min_p)")
+    }
+}
+
+$modelDir = Split-Path -Parent $effModelPath
+$specLabel = 'none'
+
+# Resolucion del modo especulativo (override al vuelo desde GUI o valor del preset)
+$effSpec = if ($SpecMode -eq 'off') {
+    'none'
+} elseif ($SpecMode -eq 'code') {
+    if ($cfg.type -eq 'moe') { 'none' } else { 'ngram-mod' }
+} else {
+    if ($cfg.spec_type) { [string]$cfg.spec_type } else { 'none' }
+}
+
+if ($SpecMode -ne 'off' -and $cfg.use_draft) {
+    $draft = Get-ChildItem -LiteralPath $modelDir -Filter '*dflash*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($draft) {
+        $srvArgs += @('-md', $draft.FullName)
+        if ($cfg.draft_kv_type_k) { $srvArgs += @('-ctkd', [string]$cfg.draft_kv_type_k) }
+        if ($cfg.draft_kv_type_v) { $srvArgs += @('-ctvd', [string]$cfg.draft_kv_type_v) }
+        if ($cfg.draft_ubatch -gt 0) { $srvArgs += @('--spec-draft-n-ubatch', "$($cfg.draft_ubatch)") }
+        if ($cfg.draft_n_max -gt 0) { $srvArgs += @('--spec-draft-n-max', "$($cfg.draft_n_max)") }
+        $specLabel = "dflash(n=$($cfg.draft_n_max))"
+    }
+} elseif ($effSpec -eq 'ngram-mod') {
+    $nMatch = if ($cfg.spec_ngram_match -and [int]$cfg.spec_ngram_match -gt 0) { [int]$cfg.spec_ngram_match } else { 16 }
+    $nMin   = if ($cfg.spec_ngram_min -and [int]$cfg.spec_ngram_min -gt 0)   { [int]$cfg.spec_ngram_min }   else { 16 }
+    $nMax   = if ($cfg.spec_ngram_max -and [int]$cfg.spec_ngram_max -gt 0)   { [int]$cfg.spec_ngram_max }   else { 32 }
+    $srvArgs += @('--spec-type', 'ngram-mod', '--spec-ngram-mod-n-match', "$nMatch", '--spec-ngram-mod-n-min', "$nMin", '--spec-ngram-mod-n-max', "$nMax")
+    $specLabel = "ngram-mod($nMatch/$nMin/$nMax)"
+} elseif ($effSpec -eq 'ngram-map-k4v') {
+    $n = if ($cfg.spec_ngram_n -and [int]$cfg.spec_ngram_n -gt 0) { [int]$cfg.spec_ngram_n } else { 8 }
+    $m = if ($cfg.spec_ngram_m -and [int]$cfg.spec_ngram_m -gt 0) { [int]$cfg.spec_ngram_m } else { 24 }
+    $h = if ($cfg.spec_ngram_min_hits -and [int]$cfg.spec_ngram_min_hits -gt 0) { [int]$cfg.spec_ngram_min_hits } else { 2 }
+    $srvArgs += @('--spec-type', 'ngram-map-k4v', '--spec-ngram-map-k4v-size-n', "$n", '--spec-ngram-map-k4v-size-m', "$m", '--spec-ngram-map-k4v-min-hits', "$h")
+    $specLabel = "ngram-map-k4v($n/$m/h$h)"
+} elseif ($effSpec -eq 'ngram-simple') {
+    $n = if ($cfg.spec_ngram_n -and [int]$cfg.spec_ngram_n -gt 0) { [int]$cfg.spec_ngram_n } else { 8 }
+    $m = if ($cfg.spec_ngram_m -and [int]$cfg.spec_ngram_m -gt 0) { [int]$cfg.spec_ngram_m } else { 12 }
+    $h = if ($cfg.spec_ngram_min_hits -and [int]$cfg.spec_ngram_min_hits -gt 0) { [int]$cfg.spec_ngram_min_hits } else { 2 }
+    $srvArgs += @('--spec-type', 'ngram-simple', '--spec-ngram-simple-size-n', "$n", '--spec-ngram-simple-size-m', "$m", '--spec-ngram-simple-min-hits', "$h")
+    $specLabel = "ngram-simple($n/$m/h$h)"
+}
+
+if ((-not $NoVision) -and $cfg.use_mmproj) {
+    $mmproj = Get-ChildItem -LiteralPath $modelDir -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $mmproj) {
+        $mmproj = Get-ChildItem -LiteralPath 'E:\IA\models' -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
+    if ($mmproj) {
+        $srvArgs += @('--mmproj', $mmproj.FullName, '--no-mmproj-offload')
+    }
+}
+
+Write-Host "[$($cfg.id)] alias=$($cfg.alias) type=$($cfg.type) ctx=$($cfg.ctx) b=$batchSize ub=$($cfg.ubatch) kv=$($cfg.kv_type_k)/$($cfg.kv_type_v) lm=$loadMode spec=$specLabel t=$physThreads/$logThreads | http://127.0.0.1:$Port/v1"
+& $Runner @srvArgs

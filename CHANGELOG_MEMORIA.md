@@ -1,0 +1,152 @@
+# CHANGELOG / MEMORIA — Llama Launcher (`E:\IA`)
+
+> **Instrucción para futuros chats/agentes:** lee este archivo al inicio de cualquier tarea sobre `E:\IA` y **añade una entrada nueva arriba del historial** cada vez que se descargue un modelo, se ajusten flags, se optimice Hermes/OpenCode o se modifique el launcher.
+
+---
+
+## 2026-12-20 — Nuevo `LlamaLauncher.exe`, `llama.cpp b13554` (CUDA 13.5), offload masivo a iGPU Radeon y optimización total de Muse Glimmer 1.5
+
+### 1. Offload masivo a iGPU AMD Radeon (`E:\IA\bench\optimize_igpu_vram.ps1`)
+- Backup previo exportado: `E:\IA\bench\logs\UserGpuPreferences.bak-20261220.reg`.
+- **544 ejecutables secundarios** registrados en `GpuPreference=1` (AMD Radeon Graphics): navegadores, WebView2, NZXT CAM, LGHUB, GCC, Turtle Beach, uRage, vgtray, Discord, OneDrive, Proton VPN, qBittorrent, FileZilla, PowerToys, IDEs/frontends (VS Code, Antigravity, OpenCode Desktop, Gemini, Qwen, OpenBot, AceDeck, Eclipse) y apps Windows/MSIX (Hermes UI, TranslucentTB, Widgets, SearchHost, StartMenu, TextInputHost, Photos, Teams, YourPhone).
+- **25 ejecutables de IA y juegos** fijados en `GpuPreference=2` (RTX 5080): `llama-server.exe`, Comfy, LM Studio, Ollama, Upscayl, Krita, ACE Music y juegos en `D:\Juegos\`.
+- **Impacto medido en VRAM en reposo (RTX 5080):** **`1.137 MiB` → `546 MiB` (−591 MiB liberados, 15.432 MiB libres)**.
+
+### 2. Actualización del motor `llama.cpp` (`E:\IA\bench\runner`)
+- Actualizado de `b12973` (`59b716523`, 04/12/2026) a **`b13554` (`765f2807b`, 20/12/2026, Clang 22.1.8, CUDA 13.5)**.
+- Backup conservado en `E:\IA\bench\runner.bak-20261220` durante la validación.
+
+### 3. Benchmarks A/B reales — Muse Glimmer 1.5 30B `IQ4_XS` (`b13554`, `tools` activas, `temp=0.7`)
+- **Speculative decoding (`128K`, `ub256`, `KV q4_0`):**
+  - `none`: Prosa `51.92 t/s` | Código `48.84 t/s` | Prefill 10.8K `2.446 t/s`.
+  - `ngram-simple(4,16)` (antiguo): Prosa `53.67 t/s` | Código `62.52 t/s` (27 % acc; en logs reales de chat largo caía a `41.9–43.9 t/s` por 90 % de fallos).
+  - `ngram-map-k4v(8,24,min-hits=2)`: Prosa `48.85 t/s` | Código `50.70 t/s` (7.7 % acc — demasiado conservador).
+  - **`ngram-mod(16,16,32)` (GANADOR):** Prosa **`53.42 t/s`** | Código **`74.22 t/s` (+50.1 %, 155/155 = 100 % acc)** | Prefill **`2.451 t/s`** | VRAM libre **`629 / 619 MiB`**.
+- **Contextos / KV / `ubatch` / `--load-mode`:**
+  - `128K ub512 ngram-mod`: `51.93 / 59.92 t/s`, prefill `2.660 t/s`, `541 / 521 MiB` libres.
+  - `192K ub256 ngram-mod`: **`50.01 / 72.19 t/s`**, prefill **`2.425 t/s`**, `305 / 289 MiB` libres (**nuevo perfil máximo 100 % GPU**).
+  - `256K ub256 ngram-mod`: `49.83 / 70.68 t/s`, prefill `2.272 t/s`, `171 / 159 MiB` libres (demasiado justo para GUI).
+  - `K=f8_e4m3` (descartado): baja a `43.32 / 45.57 t/s` frente a `52.07 / 51.57 t/s` con `q4_0/q4_0`.
+  - `--load-mode mmap` (descartado): recarga `4.97 / 4.93 s` vs **`2.34 / 2.36 s`** con **`--load-mode none`**.
+
+### 4. Nuevo `LlamaLauncher.exe` (elimina el antiguo `Qwen4.exe`)
+- Eliminados `Qwen4.exe`, `Qwen4.exe.bak-*`, `src/Qwen4Launcher.cs`, `bench/start_qwen4.ps1*`, `chat.html.bak-*` y migrado `Qwen4.ico` → `LlamaLauncher.ico`.
+- Creado `E:\IA\src\LlamaLauncher.cs` (tema oscuro moderno, 4 tarjetas de telemetría en vivo, lectura dinámica de `E:\IA\configs.json`, selector `Speculative` al vuelo, checkbox `Visión` automático, `Sincronizar OpenCode`, botón `Liberar VRAM (iGPU)`, `Reiniciar servidor`, `NativeBoost` anti-EcoQoS, `--validate` y `--selftest`).
+- Actualizado `E:\IA\bench\start_llama.ps1` (`CUDA_VISIBLE_DEVICES=0`, `-SpecMode`, `-SyncOpenCode`, `samplers` completos de Muse Glimmer `--top-k 64 --top-p 0.95 --min-p 0.05`).
+- Actualizado acceso directo del escritorio `llama cpp launcher.lnk` → `E:\IA\LlamaLauncher.exe`.
+- Actualizado `E:\IA\chat.html` (detección automática vía `/v1/models` y `/props`, badge `tok/s`, métricas por turno y protección contra `reasoning_effort: "none"` en Muse Glimmer).
+
+### 5. Hallazgo crítico en plantilla Jinja de Muse Glimmer 1.5
+- Muse Glimmer **NO** acepta `reasoning_effort: "none"` (`HTTP 500`, solo `low`, `medium`, `high`, `xhigh`).
+- Corregido en `hermes/config.yaml` (backup `.bak-20261220`: `none` → `low`, `threshold_tokens: 95000`, `proactive_prune_tokens: 75000`) y en `opencode.json` (backup `.bak-20261220`: añadido `muse-glimmer-1.5-30b` con variantes `low/medium/high/xhigh` y `compaction.buffer: "20%"`, `keep.tokens: 20000`).
+
+---
+
+## 2026-12-19 (noche 3) — Optimización adicional de Hermes Agent (`config.yaml`) para `-np 1` local
+
+- **Backup creado:** `C:\Users\gamep\AppData\Local\hermes\config.yaml.bak-20261219`.
+- **Cambios aplicados en `C:\Users\gamep\AppData\Local\hermes\config.yaml`:**
+  - `platform_toolsets.cli`: reducidos de 17 a **11 toolsets** (retirados `delegation`, `image_gen`, `tts`, `cronjob`, `connections`, `vision`) para bajar el prefill del turno 1 y evitar que subagentes (`delegation`) expulsen la caché KV del único slot (`-np 1`).
+  - `auxiliary.title_generation.enabled: false`: evita peticiones de título contra el slot 0 al iniciar chat.
+  - `plugins`: desactivados `google` y `hermes-mobile-app-connector` (se mantienen `antigravity-oauth`, `hermes-context-overview`, `hermes-token-speed`).
+  - `telemetry.shared_metrics`: `enabled: false`, `send: false`.
+
+---
+
+## 2026-12-19 (noche 2) — Salto a Muse Glimmer 1.5 30B `IQ4_XS` (100 % GPU + `ngram-simple`) y limpieza de modelos
+
+- **Nuevo modelo principal descargado en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\`:**
+  - `Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS.gguf` (`14,17 GiB`, build actualizado `19/12/2026` de AtomicChat).
+  - Calidad oficial: `Top-1 = 94,911 %`, **`Mean KL = 0.02357`** (**2,43× menos error que `IQ3_S`** `0.05725` y **mejor incluso que `Q4_K_M`** `0.02527`).
+- **Memoria exacta (`-lv 4`, sin `DFlash-2`):**
+  - `53/53` capas 100 % en GPU (`CUDA0 model = 13.819,6 MiB`, `CUDA_Host = 681,3 MiB`, `128K KV q4_0 = 495,5 MiB`, `compute ub512 = 318,5 MiB`).
+- **Ajuste óptimo verificado con Hermes abierto (`37K` prompt español + `tools`, `temp 0.7`):**
+  - **`-b 1024 -ub 256`** libera `+135 MiB` extra de VRAM (`507–566 MiB` libres en `128K`), evita cualquier *eviction* WDDM y mantiene **`2.348–2.355 tok/s`** de prefill (más rápido que `IQ3_S`).
+  - **`--spec-type ngram-simple --spec-ngram-simple-size-n 4 --spec-ngram-simple-size-m 16`** (`0 MiB` VRAM, verificación exacta sin pérdida): sube la generación en prosa española + código de `44,4` a **`50,3–54,2 tok/s`** (y más en ediciones/tools repetitivos).
+  - **Prueba de estrés real a `97.305` tokens llenos (`128K`):** `ok=True`, **`1.978,9 tok/s` prefill**, `39,5 t/s` base sin ngram, **`463 MiB` VRAM libres**, 0 OOM y 0 spill WDDM.
+- **Limpieza de disco en `E:\IA\models` (~44 GB liberados):**
+  - Eliminados `Muse-Glimmer-1.5-30B-Uncensored-IQ3_S` (+ DFlash) y `Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-IQ4_XS`.
+  - Quedan los 2 modelos óptimos en `Qwen4.exe`: **1) `Muse Glimmer 1.5 30B IQ4_XS (Sin censura - 4 bits)`** (por defecto, `128K`/`160K`/`64K`) y **2) `Qwen4-35B-A3B UD-IQ3_XXS (Original)`** (`128K`/`192K`/`64K` + visión).
+
+---
+
+## 2026-12-19 (noche) — Optimización extrema Muse Glimmer 1.5 30B + DFlash-2 (Hermes real con tools)
+
+- **Hallazgos clave de VRAM (`-lv 4`, RTX 5080 16 GB con Hermes Agent abierto):**
+  - Muse Glimmer 1.5 30B tiene **39 capas SWA** (`2560 cells` fijas, `27,4 MiB`) + **13 capas de atención completa** (`~234 MiB` KV `q4_0` por cada `64K` de contexto).
+  - El modelo draft `DFlash-2` desperdiciaba **`478 MiB`** de buffer de cómputo por heredar `-ub 512` (más `50 MiB` de KV `f16`). Fijar **`--spec-draft-n-ubatch 32 -ctkd q4_0 -ctvd q4_0`** libera **`~560 MiB` de VRAM** sin ninguna pérdida de velocidad.
+  - `DFlash-2` tiene `block_size=16`, pero `llama-server` lo capaba por defecto a `n_max=3`. Subir **`--spec-draft-n-max 12`** (junto con `--samplers "top_k;top_p;min_p;temperature"` para gramática PEG de tools en CPU) dispara la generación de **`85–110 tok/s` → `147–187 tok/s`** en contexto real de `42K` con herramientas activas.
+  - `-ub 1024` solo mejora `+3 %` el prefill frente a `-ub 512` (`2.193` vs `2.128 tok/s`) a costa de `~300 MiB` de VRAM; se mantiene **`-b 1024 -ub 512`** en `128K` y `192K`.
+- **Benchmarks verificados (Hermes abierto + 42K prompt + tools/gramática):**
+  - **`128K` (`-c 131072 -b 1024 -ub 512 --spec-draft-n-ubatch 32 --spec-draft-n-max 12`):** prefill **`2.128 t/s`**, gen **`147,5–179,6 t/s`**, VRAM libre **`660 MiB` idle / `532 MiB` en uso** (**nuevo perfil recomendado**).
+  - **`192K` (`-c 196608`):** prefill **`2.119 t/s`** (42K) / **`1.840 t/s`** (128K llenos), gen **`137,4–179,2 t/s`** (42K) / **`70,2–78,6 t/s`** (128.305 tokens reales), VRAM libre **`433 MiB` idle / `243 MiB` a 128K llenos**.
+  - **`256K` (`-c 262144`):** arranca y corre a `148,9–178,7 t/s` en 42K, pero deja solo `175–216 MiB` libres (margen justo frente a WDDM; se deja `192K` como techo seguro en GUI).
+- **Verificación real vía `hermes.exe` (`192K`, todos los plugins/skills/17 toolsets activos):**
+  - Prefill **`2.164 t/s`**, generación **`119,7 t/s`** (`mean len = 4,23`, vs `69,4–81,0 t/s` antes), VRAM libre `247 MiB`.
+- **Regla crítica WDDM descubierta en vivo (NO repetir `K=q8_0` en 128K con Hermes+apps GPU):**
+  - En `128K`, `K=q8_0` dejó solo `~238 MiB` libres al abrir un chat nuevo en Hermes Desktop, disparando *WDDM VRAM eviction* (prefill cayó de `2.275` a `109 tok/s`, tardando `62,8 s` en 15K tokens).
+  - **Solución definitiva:** **`128K` + `KV q4_0/q4_0` + draft `q4_0/q4_0` + `--spec-draft-n-ubatch 32` + `--spec-draft-n-max 4` + `--temp 0.7`** → evita *eviction* WDDM y elimina la penalización de `n_max=8..12` en chat libre en español (donde la aceptación con `temp=1.0` bajaba al `10–15 %`).
+- **Cambios aplicados:** actualizados `E:\IA\bench\start_qwen4.ps1`, `E:\IA\src\Qwen4Launcher.cs` (Muse Glimmer `128K` `q4_0` + `n_max=4` + `temp 0.7` por defecto), `E:\IA\configs.json` y `config.yaml` de Hermes (`model.default: muse-glimmer-1.5-30b`, `threshold_tokens: 90000`, `proactive_prune_tokens: 70000`).
+
+---
+
+## 2026-12-19 (tarde) — Lecciones aprendidas (NO repetir errores del pasado)
+
+- **Hermes Agent (`C:\Users\gamep\AppData\Local\hermes\config.yaml`):**
+  - **NO poner `threshold_tokens: 40000` ni `prepare_ahead: true` en local (1 solo slot):** provoca bucles de compresión de ~45 s que solo recuperan ~600 tokens y rompen la caché de prefijo (baja al 37 %). Usar **`threshold_tokens: 75000`**, `proactive_prune_tokens: 55000`, `prepare_ahead: false`.
+  - **NO dejar `idle_compact_after_seconds: 1800` en local:** dispara compactaciones en segundo plano sobre chats viejos que secuestran el único slot de `llama-server` durante ~100 s y borran la caché del chat activo. Mejor `0`.
+  - **Hermes exige mínimo `64.000` tokens de contexto:** no usar perfiles de `32K` con Hermes (da `ValueError`).
+  - **Reiniciar Hermes** siempre tras editar `config.yaml` para que recargue el nuevo `effective_threshold`.
+- **OpenCode (`C:\Users\gamep\.config\opencode\opencode.json`):**
+  - **NO poner `compaction.buffer: "50%"` ni `keep.tokens: 10000` con modelos gratis:** compacta cada ~2 preguntas, gastando peticiones extra del cupo diario y haciendo releer archivos.
+  - **Ajuste correcto aplicado:** `auto: true`, `prune: true`, **`buffer: "20%"`**, **`keep.tokens: 20000`**.
+- **Comparativa real `state.db` (Muse Glimmer 1.5 30B vs Qwen4 35B-A3B):**
+  - `muse-glimmer-1.5-30b`: **−32 % tokens de salida** (`533` vs `783`) y **−23 % *tool calls*/req** (`0,59` vs `0,77`), mejor depuración en proyectos reales (`FlipperPhone`).
+
+---
+
+## 2026-12-19 — Limpieza de perfiles y benchmark real Muse Glimmer 1.5 30B
+
+- **Benchmark real verificado (`gui.log`, RTX 5080 16 GB, `128K`, `KV q4_0`, `DFlash-2`):**
+  - Generación sostenida: **`78,16 t/s`** (picos **`84,30 t/s`**).
+  - Prefill: **`1.764,73 t/s`**.
+  - `DFlash-2`: **`51,8 %`** aceptación (`mean len = 2,55`).
+  - Caché de prefijo: **`92,6 %`**.
+  - VRAM: **`15.849 / 16.303 MiB`** (`94 %` GPU).
+- **Perfiles limpiados en `Qwen4Launcher.cs`:** eliminados `32K` (Hermes exige mínimo `64K`) y `256K`.
+  - Qwen4 (`IQ4_XS` / `IQ3_XXS`): `128K` (recomendado), `192K`, `64K`.
+  - Muse Glimmer 1.5 (`IQ3_S` + `DFlash-2`): **`128K` (recomendado)**, `64K`.
+
+---
+
+## 2026-12-19 — Arquitectura genérica (`configs.json` + `start_llama.ps1`) + renombre `llama cpp launcher`
+
+- **Nuevo `E:\IA\configs.json`:** 7 presets desacoplados (`qwen4-iq4-128k`, `qwen4-iq4-192k`, `qwen4-iq4-64k`, `qwen4-iq3-128k`, `muse-dense-64k`, `muse-dense-128k`, `muse-dense-32k`), validado en JSON.
+- **Nuevo `E:\IA\bench\start_llama.ps1`:** script genérico dirigido por `-ConfigId` + `-ModelPath` que lee `configs.json` y construye los flags de `llama-server.exe` sin lógica fija (`if muse` / `if qwen`). Detecta `*dflash*.gguf` y `*mmproj*.gguf` automáticamente según `use_draft` / `use_mmproj`.
+- **Launcher recompilado y sincronizado en GitHub:** título actualizado a **`llama cpp launcher`** en `E:\IA\Qwen4.exe`.
+
+---
+
+## 2026-12-19 — Renombre a `llama cpp launcher` + Muse Glimmer 1.5 30B Uncensored + Optimización Hermes/OpenCode
+
+### Modelos y launcher (`E:\IA`)
+- **Nuevo modelo añadido (sin cargar en VRAM aún):**
+  - `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S.gguf` (`11,66 GB`, `AtomicChat/Muse-Glimmer-1.5-30B-Uncensored-GGUF`).
+  - Acelerador `DFlash-2`: `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S\dflash-Muse-Glimmer-1.5-30B-Q4_K_M.gguf` (`1,75 GB`, `unsloth/Muse-Glimmer-1.5-30B-GGUF`).
+  - Elegido `IQ3_S` + `DFlash-2` (`13,41 GB`) para caber 100 % en la RTX 5080 (`16 GB` VRAM) con margen para KV cache `q4_0`.
+- **Perfiles añadidos en `Qwen4Launcher.cs`:** `64K` (recomendado, `ub1024`), `128K` (`KV q4_0`, `ub512`), `32K` (`ub1024`).
+- **Aislamiento de flags en `bench\start_qwen4.ps1`:** rama `if ($isMuse)` con `-ngl 99`, `-md dflash-...`, `--alias muse-glimmer-1.5-30b` (sin flags de MoE ni `mmproj` de Qwen4). Los perfiles y flags de Qwen4 quedan 100 % intactos.
+- **Título de la interfaz:** cambiado de `"Qwen4 35B-A3B"` a `"llama cpp launcher"`.
+- **Backups locales creados:** `E:\IA\src\Qwen4Launcher.cs.bak-20261219` y `E:\IA\bench\start_qwen4.ps1.bak-20261219`.
+- **Git:** commit `2088878` (soporte Muse Glimmer 1.5).
+
+### Optimización de clientes
+- **Hermes Agent (`C:\Users\gamep\AppData\Local\hermes\config.yaml`, backup `config.yaml.bak`):**
+  - Añadido `tool_output`: `max_bytes: 16384`, `max_lines: 250`, `max_line_length: 400`.
+  - Ajustado `compression`: `enabled: true`, `in_place: true`, `tail_mode: lean`, `threshold: 0.65`, **`threshold_tokens: 75000`**, **`proactive_prune_tokens: 55000`**, **`prepare_ahead: false`** (subido desde `40000`/`true` tras detectar bucle de compresión inútil de `45 s` por solo `599` tokens).
+  - Desactivados plugins `qqbot` y `weixin`. Todas las skills y toolsets siguen activos.
+  - **Pendiente de usuario:** reiniciar Hermes para recargar `75000` en memoria y hacer primer arranque de prueba de Muse Glimmer para anotar t/s reales aquí.
+- **OpenCode (`C:\Users\gamep\.config\opencode\opencode.json` y `AGENTS.md`, backups `*.bak-audit`):**
+  - `compaction`: `auto: true`, `prune: true`, `buffer: "50%"`, `keep.tokens: 10000`.
+  - `browse` MCP mantenido activo (`enabled: true`).
+  - Añadida sección "Eficiencia de peticiones (ahorro de cupo)" en `AGENTS.md`.
