@@ -1,6 +1,6 @@
 # CHANGELOG / MEMORIA — Llama Launcher (`E:\IA`)
 
-> **Instrucción para futuros chats/agentes:** lee este archivo al inicio de cualquier tarea sobre `E:\IA` y **añade una entrada nueva arriba del historial** cada vez que se descargue un modelo, se ajusten flags, se optimice Hermes/OpenCode o se modifique el launcher.
+> **Instrucción para futuros chats/agentes:** lee este archivo al inicio de cualquier tarea sobre `E:\IA`, **añade una entrada nueva arriba del historial** cada vez que se descargue un modelo, se ajusten flags, se optimice Hermes/OpenCode o se modifique el launcher, y **siempre que se renombre, mueva, cambie icono o recompile el lanzador (`E:\IA\LlamaLauncher.exe`), verifica y actualiza el acceso directo del escritorio `C:\Users\gamep\Desktop\Llama Launcher.lnk`** (y sincroniza los cambios con Git).
 
 ---
 
@@ -33,7 +33,8 @@
 - Eliminados `Qwen4.exe`, `Qwen4.exe.bak-*`, `src/Qwen4Launcher.cs`, `bench/start_qwen4.ps1*`, `chat.html.bak-*` y migrado `Qwen4.ico` → `LlamaLauncher.ico`.
 - Creado `E:\IA\src\LlamaLauncher.cs` (tema oscuro moderno, 4 tarjetas de telemetría en vivo, lectura dinámica de `E:\IA\configs.json`, selector `Speculative` al vuelo, checkbox `Visión` automático, `Sincronizar OpenCode`, botón `Liberar VRAM (iGPU)`, `Reiniciar servidor`, `NativeBoost` anti-EcoQoS, `--validate` y `--selftest`).
 - Actualizado `E:\IA\bench\start_llama.ps1` (`CUDA_VISIBLE_DEVICES=0`, `-SpecMode`, `-SyncOpenCode`, `samplers` completos de Muse Glimmer `--top-k 64 --top-p 0.95 --min-p 0.05`).
-- Actualizado acceso directo del escritorio `llama cpp launcher.lnk` → `E:\IA\LlamaLauncher.exe`.
+- Actualizado el acceso directo del escritorio: eliminado el antiguo `llama cpp launcher.lnk` y creado limpio **`C:\Users\gamep\Desktop\Llama Launcher.lnk`** → `E:\IA\LlamaLauncher.exe` (icono `E:\IA\LlamaLauncher.ico,0`, carpeta `E:\IA`). Además, `E:\IA\build.ps1` ahora actualiza y limpia automáticamente el acceso directo del escritorio en cada compilación.
+- Limpieza de backups innecesarios: eliminados **25 archivos `.bak*`** antiguos (`169.287` B) en `E:\IA` (raíz/`src`/`bench`), OpenCode (`~/.config/opencode/`) y Hermes (`%LOCALAPPDATA%\hermes/`), más `E:\IA\bench\runner.bak-20261220` y temporales de benchmark.
 - Actualizado `E:\IA\chat.html` (detección automática vía `/v1/models` y `/props`, badge `tok/s`, métricas por turno y protección contra `reasoning_effort: "none"` en Muse Glimmer).
 
 ### 5. Hallazgo crítico en plantilla Jinja de Muse Glimmer 1.5
