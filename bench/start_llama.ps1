@@ -79,6 +79,8 @@ if ($cfg.type -eq 'moe') {
     if ([int]$cfg.moe_cache_mib -gt 0) {
         $srvArgs += @('--moe-cache-mib', "$($cfg.moe_cache_mib)")
     }
+} elseif ($cfg.n_cpu_ffn -and [int]$cfg.n_cpu_ffn -gt 0) {
+    $srvArgs += @('--n-cpu-ffn', "$($cfg.n_cpu_ffn)")
 }
 
 $srvArgs += @(
@@ -129,15 +131,32 @@ $effSpec = if ($SpecMode -eq 'off') {
     if ($cfg.spec_type) { [string]$cfg.spec_type } else { 'none' }
 }
 
-if ($SpecMode -ne 'off' -and $cfg.use_draft) {
-    $draft = Get-ChildItem -LiteralPath $modelDir -Filter '*dflash*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+if ($SpecMode -eq 'auto' -and $cfg.use_draft) {
+    $draft = $null
+    if ($cfg.draft_file -and ([string]$cfg.draft_file).Trim().Length -gt 0) {
+        $cand = Join-Path $modelDir ([string]$cfg.draft_file)
+        if (Test-Path -LiteralPath $cand) { $draft = Get-Item -LiteralPath $cand }
+    }
+    if (-not $draft) {
+        $draft = Get-ChildItem -LiteralPath $modelDir -Filter '*dflash*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    }
     if ($draft) {
         $srvArgs += @('-md', $draft.FullName)
+        $dNgl = if ($null -ne $cfg.draft_ngl -and [int]$cfg.draft_ngl -ge 0) { [int]$cfg.draft_ngl } else { 99 }
+        $srvArgs += @('-ngld', "$dNgl")
         if ($cfg.draft_kv_type_k) { $srvArgs += @('-ctkd', [string]$cfg.draft_kv_type_k) }
         if ($cfg.draft_kv_type_v) { $srvArgs += @('-ctvd', [string]$cfg.draft_kv_type_v) }
         if ($cfg.draft_ubatch -gt 0) { $srvArgs += @('--spec-draft-n-ubatch', "$($cfg.draft_ubatch)") }
         if ($cfg.draft_n_max -gt 0) { $srvArgs += @('--spec-draft-n-max', "$($cfg.draft_n_max)") }
-        $specLabel = "dflash(n=$($cfg.draft_n_max))"
+        if ($effSpec -match 'draft-dflash2,ngram-mod') {
+            $nMatch = if ($cfg.spec_ngram_match -and [int]$cfg.spec_ngram_match -gt 0) { [int]$cfg.spec_ngram_match } else { 16 }
+            $nMin   = if ($cfg.spec_ngram_min -and [int]$cfg.spec_ngram_min -gt 0)   { [int]$cfg.spec_ngram_min }   else { 16 }
+            $nMax   = if ($cfg.spec_ngram_max -and [int]$cfg.spec_ngram_max -gt 0)   { [int]$cfg.spec_ngram_max }   else { 32 }
+            $srvArgs += @('--spec-type', 'draft-dflash2,ngram-mod', '--spec-ngram-mod-n-match', "$nMatch", '--spec-ngram-mod-n-min', "$nMin", '--spec-ngram-mod-n-max', "$nMax")
+            $specLabel = "dflash2($($draft.Name),n=$($cfg.draft_n_max))+ngram-mod($nMatch/$nMin/$nMax)"
+        } else {
+            $specLabel = "dflash2($($draft.Name),n=$($cfg.draft_n_max))"
+        }
     }
 } elseif ($effSpec -eq 'ngram-mod') {
     $nMatch = if ($cfg.spec_ngram_match -and [int]$cfg.spec_ngram_match -gt 0) { [int]$cfg.spec_ngram_match } else { 16 }

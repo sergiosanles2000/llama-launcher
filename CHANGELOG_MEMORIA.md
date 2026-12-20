@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-20 (noche) — `DFlash-2` híbrido `ffnQ2` (951 MiB) funcionando 100 % GPU con Muse Glimmer 1.5 `IQ4_XS` (`128,5 tok/s`)
+
+- **Archivo ganador conservado en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\`:**
+  - `dflash-Muse-Glimmer-1.5-30B-ffnQ2.gguf` (**`951,1 MiB`**, generado desde `ggml-org` `dflash-Q4_0.gguf` manteniendo `fc`, `selector` y `attn` en **`Q4_0`** y bajando solo `ffn` a **`Q2_0`**).
+  - Como `IQ4_XS` verifica matemáticamente todos los tokens, **la calidad del modelo principal es 100 % idéntica (0 % pérdida)**.
+- **Benchmarks A/B reales (`b13554`, `tools` activas, `temp=0.7`):**
+  - `DFlash-2 Q2_0` puro (`757 MiB`): descartado (`<1,3 %` acc, `34–40 t/s` por dañar `fc`/`selector`).
+  - `DFlash-2 Q4_0` en CPU (`-devd none`): descartado (`24,77 / 51,09 t/s`).
+  - `DFlash-2 Q4_0` repartido (`-ngld 2`): descartado (`26,53 / 41,65 t/s`).
+  - `DFlash-2 Q4_0` + `--n-cpu-ffn 4` (`128K`, combo `n=12`): `38,73 t/s` prosa / **`123,12 t/s` código** (`966 t/s` prefill).
+  - `DFlash-2 ffnQ2-v2` (desde `Q8_0`): descartado (`59,08 / 106,51 t/s` en `64K`, `55,70 / 97,61 t/s` en `128K`).
+  - **GANADOR `muse-iq4-64k-dflash` (`64K`, `ub128`, 100 % GPU `53/53` + `dflash-ffnQ2` + `ngram-mod 16/16/32`, `n_max=8`):** Prosa **`60,96–66,11 t/s`** | Código **`128,49 t/s`** (`370/1012`) | Prefill **`1.213 t/s`** | VRAM libre `164–237 / 139–180 MiB`.
+  - **GANADOR `muse-iq4-128k-dflash` (`128K`, `ub128`, 100 % GPU `53/53` + `dflash-ffnQ2` + `ngram-mod 16/16/32`, `n_max=8`):** Prosa **`56,12 t/s`** | Código **`115,78 t/s`** (`370/1012`) | Prefill **`1.213 t/s`** | VRAM libre `155 / 110 MiB`.
+- **Integración:** añadidos `muse-iq4-64k-dflash` y `muse-iq4-128k-dflash` en `E:\IA\configs.json` (manteniendo `muse-iq4-128k` `ngram-mod` como perfil recomendado seguro por sus `620 MiB` libres y `2.451 t/s` prefill). Actualizado `E:\IA\bench\start_llama.ps1` para soportar `draft_file`, `draft_ngl`, `n_cpu_ffn` y combo `draft-dflash2,ngram-mod`. Eliminados todos los `dflash` temporales (`Q4_0`, `Q2_0`, `Q8_0`, `ffnQ2-v2`).
+
+---
+
 ## 2026-12-20 — Nuevo `LlamaLauncher.exe`, `llama.cpp b13554` (CUDA 13.5), offload masivo a iGPU Radeon y optimización total de Muse Glimmer 1.5
 
 ### 1. Offload masivo a iGPU AMD Radeon (`E:\IA\bench\optimize_igpu_vram.ps1`)

@@ -21,9 +21,13 @@
  *      * 128K (ub256, q4_0/q4_0, ngram-mod 16/16/32, --load-mode none):
  *        ~53,4 tok/s prosa ES | ~74,2 tok/s codigo (+50% con 100% aceptacion!) | ~2.451 tok/s prefill
  *        VRAM libre bajo carga: ~619 MiB. Recarga en caliente: ~2,3 s.
+ *      * 64K TURBO DFlash-2 (ub128, dflash-ffnQ2 951 MiB + ngram-mod 16/16/32, n_max=8, 100% GPU):
+ *        ~61,0-66,1 tok/s prosa ES | ~128,5 tok/s codigo! | ~1.213 tok/s prefill | ~164-237 MiB libres.
+ *      * 128K TURBO DFlash-2 (ub128, dflash-ffnQ2 951 MiB + ngram-mod 16/16/32, n_max=8, 100% GPU):
+ *        ~56,1 tok/s prosa ES | ~115,8 tok/s codigo! | ~1.213 tok/s prefill | ~155 MiB libres.
  *      * 160K (ub256, q4_0/q4_0, ngram-mod 16/16/32): equilibrio largo (~460 MiB libres).
  *      * 192K (ub256, q4_0/q4_0, ngram-mod 16/16/32): maximo contexto 100% GPU (~289 MiB libres).
- *      * 64K  (ub512, q4_0/q4_0, ngram-mod 16/16/32): turbo y maximo margen VRAM (~850 MiB libres).
+ *      * 64K  (ub512, q4_0/q4_0, ngram-mod 16/16/32): maximo margen VRAM (~850 MiB libres).
  *      * IMPORTANTE Jinja: Muse Glimmer 1.5 NO soporta reasoning_effort="none" (solo low/medium/high/xhigh).
  *  - Modelo 2: Qwen4-35B-A3B UD-IQ3_XXS (MoE hibrido recurrente + Vision mmproj en RAM).
  *      * Usa --load-mode none + --moe-cache-mib 2048 + --n-cpu-moe + --ctx-checkpoints 16.
@@ -38,6 +42,10 @@
  *  - --load-mode mmap en Muse Glimmer: recarga 2x mas lenta (4,9 s vs 2,3 s con --load-mode none).
  *  - --cache-ram por defecto (8192 MiB): desborda 31,1 GiB de RAM y pagina en C:\pagefile.sys (mantener 2560).
  *  - --poll 100 / --prio 2: compite con hilos del driver CUDA; mantener --poll por defecto y --prio 1.
+ *  - DFlash-2 Q2_0 puro (757 MiB): recuantizar fc.weight/selector a q2_0 hunde aceptacion a <1,3% (34-40 t/s).
+ *    Solucion ganadora: dflash-ffnQ2 (951 MiB: fc/selector/attn en Q4_0, solo ffn en Q2_0) -> 128,5 t/s!
+ *  - DFlash-2 Q4_0 en CPU (-devd none): 24,8 t/s prosa / 51,1 t/s codigo (mas lento que ngram-mod).
+ *  - DFlash-2 ffnQ2 cuantizado desde Q8_0: dio peor aceptacion (106,5 t/s) que desde Q4_0 (128,5 t/s).
  *
  *  4. COMPILACION (C# 5.0 nativo de Windows - sin Visual Studio)
  *  ----------------------------------------------------------------------------------------------------

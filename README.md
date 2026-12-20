@@ -10,11 +10,9 @@ Toda la memoria técnica detallada (hardware, benchmarks A/B y pruebas descartad
 - **GPU**: NVIDIA GeForce RTX 5080 (Blackwell `sm_120`, 16.303 MiB GDDR7, `CUDA_VISIBLE_DEVICES=0`).
 - **RAM**: 32 GB DDR5-6000 (`--cache-ram 2560` para evitar paginación en `C:\pagefile.sys`).
 - **SSD USB `E:\IA`**: regla inviolable, todos los modelos GGUF viven exclusivamente en `E:\IA\models`.
-- **Muse Glimmer 1.5 30B `IQ4_XS` (`b13554`, `128K`, `ub256`, `KV q4_0`, `ngram-mod 16/16/32`)**:
-  - Prosa española + *tools*: **53.42 tok/s**
-  - Edición/refactorización de código + *tools*: **74.22 tok/s** (100 % aceptación de borradores)
-  - Prefill (10.8K tokens): **2.451 tok/s**
-  - VRAM libre bajo carga: **~619 MiB** | Recarga en caliente: **2.3 s**
+- **Muse Glimmer 1.5 30B `IQ4_XS` (`b13554`, `100 % GPU`)**:
+  - **`128K` Recomendado (`ub256`, `KV q4_0`, `ngram-mod 16/16/32`)**: **53.42 t/s** prosa ES · **74.22 t/s** código · **2.451 t/s** prefill · **~619 MiB libres** · recarga **2.3 s**.
+  - **`64K` / `128K` TURBO DFlash-2 (`dflash-ffnQ2` 951 MiB + `ngram-mod 16/16/32`)**: **61–66 t/s** prosa ES · **116–128.5 t/s** código (sin pérdida de calidad).
 
 ## Compilar y sincronizar con GitHub
 ```powershell
