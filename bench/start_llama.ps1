@@ -3,7 +3,7 @@
     Lanzador CLI generico dirigido por datos (configs.json) para llama-server (RTX 5080 + Zen 5).
 #>
 param(
-    [string]$ConfigId = 'muse-iq4-128k',
+    [string]$ConfigId = 'muse-iq4-192k',
     [string]$ModelPath = '',
     [string]$ConfigsPath = 'E:\IA\configs.json',
     [int]$Port = 8080,
@@ -34,20 +34,59 @@ if (-not (Test-Path -LiteralPath $effModelPath)) {
     throw "No existe el modelo: $effModelPath"
 }
 
-# Sincronizar contexto de OpenCode si se solicita
+# Sincronizar contexto de OpenCode y Hermes Agent si se solicita
 if ($SyncOpenCode) {
+    $alias = [string]$cfg.alias
+    $ctxInt = [int]$cfg.ctx
+
+    # 1) OpenCode: limit.context
     $ocPath = Join-Path $env:USERPROFILE '.config\opencode\opencode.json'
     if (Test-Path -LiteralPath $ocPath) {
         try {
             $ocJson = Get-Content -LiteralPath $ocPath -Raw -Encoding UTF8 | ConvertFrom-Json
-            $alias = [string]$cfg.alias
             if ($ocJson.providers -and $ocJson.providers.llama -and $ocJson.providers.llama.models -and $ocJson.providers.llama.models.$alias) {
-                $ocJson.providers.llama.models.$alias.limit.context = [int]$cfg.ctx
+                $ocJson.providers.llama.models.$alias.limit.context = $ctxInt
                 $ocJson | ConvertTo-Json -Depth 20 | Set-Content -LiteralPath $ocPath -Encoding UTF8
-                Write-Host "[SyncOpenCode] $alias -> limit.context = $($cfg.ctx)"
+                Write-Host "[Sync] OpenCode $alias -> limit.context = $ctxInt"
             }
         } catch {
-            Write-Host "[SyncOpenCode] AVISO: no se pudo actualizar opencode.json: $($_.Exception.Message)"
+            Write-Host "[Sync] AVISO OpenCode: $($_.Exception.Message)"
+        }
+    }
+
+    # 2) Hermes Agent: context_length_cache.yaml
+    $hCache = Join-Path $env:LOCALAPPDATA 'hermes\context_length_cache.yaml'
+    if (Test-Path -LiteralPath $hCache) {
+        try {
+            $cacheTxt = Get-Content -LiteralPath $hCache -Raw -Encoding UTF8
+            $key = "$alias@http://127.0.0.1:$Port/v1"
+            $pat = "(?m)^(\s*" + [regex]::Escape($key) + ":\s*)\d+\s*$"
+            if ($cacheTxt -match $pat) {
+                $cacheTxt = [regex]::Replace($cacheTxt, $pat, "`${1}$ctxInt")
+            } else {
+                $cacheTxt = $cacheTxt.TrimEnd() + "`r`n  ${key}: $ctxInt`r`n"
+            }
+            Set-Content -LiteralPath $hCache -Value $cacheTxt -Encoding UTF8 -NoNewline
+            Write-Host "[Sync] Hermes cache $key -> $ctxInt"
+        } catch {
+            Write-Host "[Sync] AVISO Hermes cache: $($_.Exception.Message)"
+        }
+    }
+
+    # 3) Hermes Agent: config.yaml (threshold 78%, proactive_prune 65%)
+    $hCfg = Join-Path $env:LOCALAPPDATA 'hermes\config.yaml'
+    if (Test-Path -LiteralPath $hCfg) {
+        try {
+            $threshTok = [int]([Math]::Floor($ctxInt * 0.78))
+            $pruneTok  = [int]([Math]::Floor($ctxInt * 0.65))
+            $cfgTxt = Get-Content -LiteralPath $hCfg -Raw -Encoding UTF8
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold:\s*)[0-9.]+\s*$', '${1}0.78')
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold_tokens:\s*)\d+\s*$', "`${1}$threshTok")
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*proactive_prune_tokens:\s*)\d+\s*$', "`${1}$pruneTok")
+            Set-Content -LiteralPath $hCfg -Value $cfgTxt -Encoding UTF8 -NoNewline
+            Write-Host "[Sync] Hermes config -> threshold=0.78 ($threshTok tok), prune=$pruneTok tok"
+        } catch {
+            Write-Host "[Sync] AVISO Hermes config: $($_.Exception.Message)"
         }
     }
 }

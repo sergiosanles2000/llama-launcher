@@ -17,17 +17,14 @@
  *
  *  2. MOTOR Y MODELOS ACTIVOS (llama.cpp b13554, CUDA 13.5, Clang 22.1.8)
  *  ----------------------------------------------------------------------------------------------------
- *  - Modelo 1 (por defecto): Muse Glimmer 1.5 30B Uncensored IQ4_XS (14,17 GiB, 100% GPU 53/53 capas).
- *      * 128K (ub256, q4_0/q4_0, ngram-mod 16/16/32, --load-mode none):
- *        ~53,4 tok/s prosa ES | ~74,2 tok/s codigo (+50% con 100% aceptacion!) | ~2.451 tok/s prefill
- *        VRAM libre bajo carga: ~619 MiB. Recarga en caliente: ~2,3 s.
- *      * 64K TURBO DFlash-2 (ub128, dflash-ffnQ2 951 MiB + ngram-mod 16/16/32, n_max=8, 100% GPU):
- *        ~61,0-66,1 tok/s prosa ES | ~128,5 tok/s codigo! | ~1.213 tok/s prefill | ~164-237 MiB libres.
- *      * 128K TURBO DFlash-2 (ub128, dflash-ffnQ2 951 MiB + ngram-mod 16/16/32, n_max=8, 100% GPU):
- *        ~56,1 tok/s prosa ES | ~115,8 tok/s codigo! | ~1.213 tok/s prefill | ~155 MiB libres.
- *      * 160K (ub256, q4_0/q4_0, ngram-mod 16/16/32): equilibrio largo (~460 MiB libres).
- *      * 192K (ub256, q4_0/q4_0, ngram-mod 16/16/32): maximo contexto 100% GPU (~289 MiB libres).
- *      * 64K  (ub512, q4_0/q4_0, ngram-mod 16/16/32): maximo margen VRAM (~850 MiB libres).
+ *  - Modelo 1 (por defecto): Muse Glimmer 1.5 30B Uncensored IQ4_XS (14,17 GiB, KV q4_0 = solo 234 MiB / 64K).
+ *      * 192K RECOMENDADO Hermes (0 CPU, ub256, q4_0, ngram-mod 16/16/32):
+ *        ~48,1 t/s prosa ES | ~73,6 t/s codigo | 91K tok reales @ 2.066 t/s PP y 41,1 t/s gen | ~350 MiB libres.
+ *      * 256K Contexto masivo (ffn2 CPU, ub256, ngram-mod): ~33,9 / 59,4 t/s, 91K tok @ 1.795 t/s PP.
+ *      * 384K Contexto extremo (ffn4 CPU, ub256, ngram-mod): ~24,1 / 32,1 t/s (repos enormes).
+ *      * 128K TURBO DFlash-2 (0 CPU, ub128, dflash-ffnQ2 951 MiB + ngram-mod, n_max=8):
+ *        ~56,1 t/s prosa ES | ~115,8 t/s codigo | ~155 MiB libres (cerrar apps pesadas).
+ *      * 128K Rapido / margen VRAM (0 CPU, ub256, ngram-mod): ~53,4 / 74,2 t/s | ~620 MiB libres.
  *      * IMPORTANTE Jinja: Muse Glimmer 1.5 NO soporta reasoning_effort="none" (solo low/medium/high/xhigh).
  *  - Modelo 2: Qwen4-35B-A3B UD-IQ3_XXS (MoE hibrido recurrente + Vision mmproj en RAM).
  *      * Usa --load-mode none + --moe-cache-mib 2048 + --n-cpu-moe + --ctx-checkpoints 16.
@@ -881,9 +878,9 @@ namespace LlamaLauncherApp
             _chkVision.Checked = false;
 
             _chkSyncOc = new CheckBox();
-            _chkSyncOc.Text = "Sincronizar OpenCode";
+            _chkSyncOc.Text = "Sincronizar Hermes y OpenCode";
             _chkSyncOc.ForeColor = TextPrimary;
-            _chkSyncOc.SetBounds(514, 75, 190, 22);
+            _chkSyncOc.SetBounds(504, 75, 208, 22);
             _chkSyncOc.Checked = true;
 
             _chkKeep = new CheckBox();

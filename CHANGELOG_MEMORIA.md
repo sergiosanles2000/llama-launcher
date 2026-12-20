@@ -4,6 +4,23 @@
 
 ---
 
+## 2026-12-20 (noche 2) — Reenfoque a contexto amplio real para Hermes Agent (`192K` / `256K` / `384K`)
+
+- **Motivo:** Hermes Agent consume ~13K–32K tokens al arrancar, por lo que `64K` quedaba corto con prompts largos. Eliminados todos los perfiles `64K` en Muse Glimmer y Qwen4.
+- **Desglose real de VRAM (`-lv 4`, `b13554`, `IQ4_XS`):**
+  - 39 capas SWA fijas = `24,7 MiB` totales; 13 capas globales (`n_head_kv=2`) = **solo `234 MiB` por cada `64K` de contexto** (`128K = 493 MiB`, `192K = 727 MiB`, `256K = 961 MiB`, `384K = 1.429 MiB`).
+- **Benchmarks reales de contexto largo (`tools` activas, prueba de estrés de `91.457` tokens llenos):**
+  - **`muse-iq4-192k` (NUEVO POR DEFECTO — `0` CPU, `ub256`, `ngram-mod 16/16/32`):** **`48,05 t/s`** prosa | **`73,61 t/s`** código | **91.457 tok @ `2.066 t/s` prefill / `41,06 t/s` gen** | **`358 / 347 MiB` libres**.
+  - `192K --n-cpu-ffn 1`: descartado (`39,10 / 58,86 t/s`, mover 1 sola capa FFN a CPU penaliza ~20 %).
+  - **`muse-iq4-256k` (`--n-cpu-ffn 2`, `ub256`, `ngram-mod`):** `33,93 / 59,38 t/s`, 91.457 tok @ `1.795 t/s` prefill / `26,96 t/s` gen | `360 / 89 MiB` libres.
+  - **`muse-iq4-384k` (`--n-cpu-ffn 4`, `ub256`, `ngram-mod`):** `24,07 / 32,06 t/s` | `155 / 129 MiB` libres (repos enormes).
+  - **`muse-iq4-128k-dflash` (`0` CPU, `ffnQ2 + ngram-mod`, `n=8`):** **`56,12 / 115,78 t/s`** (único DFlash-2 de contexto amplio que merece la pena; `192K+DFlash+ffn5` cayó a `24,79/58,73` y `160K+DFlash+ffn4` a `29,28/45,93` — descartados).
+- **Corrección y auto-sincronización de Hermes Agent + OpenCode:**
+  - Corregido `C:\Users\gamep\AppData\Local\hermes\ui-preferences.json` (`"llama::muse-glimmer-1.5-30b"` `"effort":"none"` → `"low"`, evitando HTTP 500).
+  - `E:\IA\bench\start_llama.ps1` (`-SyncOpenCode`, checkbox **"Sincronizar Hermes y OpenCode"** en `LlamaLauncher.exe`) ahora sincroniza automáticamente al arrancar cualquier perfil: `opencode.json` (`limit.context`), `hermes\context_length_cache.yaml` y `hermes\config.yaml` (`threshold: 0.78`, `threshold_tokens` y `proactive_prune_tokens`).
+
+---
+
 ## 2026-12-20 (noche) — `DFlash-2` híbrido `ffnQ2` (951 MiB) funcionando 100 % GPU con Muse Glimmer 1.5 `IQ4_XS` (`128,5 tok/s`)
 
 - **Archivo ganador conservado en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\`:**
