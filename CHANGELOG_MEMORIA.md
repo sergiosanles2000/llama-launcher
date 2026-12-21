@@ -11,6 +11,11 @@
   - `nc24`: `29,59 / 30,12 t/s` (`89 / 79 MiB` VRAM — *eviction*).
   - `nc26`: `94,88 / 85,75 t/s` (`148 / 96 MiB` VRAM — muy justo).
   - **`nc28` (APLICADO):** **`110,87 t/s` prosa / `98,46 t/s` código**, **`987 / 873 MiB` VRAM libres**, **`7,01 GiB` RAM libres**.
+- **Ajuste para subagentes en paralelo (`-np 3`, `--kv-unified`, `196K`):**
+  - `nc28`, `-np 3`, `-c 196608 --kv-unified`: `96,09 t/s` (`312 / 225 MiB` VRAM libres, `9,34 GiB` RAM libres).
+  - `nc28`, `-np 4`, `-c 262144 --kv-unified`: `70,68 t/s` (`149 / 107 MiB` VRAM libres — descartado por presión VRAM).
+  - **`nc29`, `-np 3`, `-c 196608 --kv-unified` (APLICADO):** **`92,27 t/s`**, **`1.182 / 1.068 MiB` VRAM libres**, **`8,23 GiB` RAM libres** (principal + 2 subagentes sin borrar caché KV).
+  - Añadido soporte opcional `n_slots` y `kv_unified` en `E:\IA\bench\start_llama.ps1`.
 - **Cambios:** añadido perfil `qwen4-heretic-q4-128k` en `E:\IA\configs.json` y eliminado `qwen4-iq3-128k` + carpeta `E:\IA\models\Qwen4-35B-A3B-UD-IQ3_XXS\` (`26,76 GB` liberados en `E:`). Quedan `muse-iq4-128k` y `qwen4-heretic-q4-128k`.
 
 ---

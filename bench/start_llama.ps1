@@ -98,6 +98,7 @@ $physThreads = [Math]::Max(4, [int]($logThreads / 2))
 $loadMode = if ($cfg.load_mode) { [string]$cfg.load_mode } else { 'none' }
 $batchSize = if ($cfg.batch -and [int]$cfg.batch -gt 0) { [int]$cfg.batch } else { [Math]::Max([int]$cfg.ubatch, 1024) }
 
+$nSlots = if ($cfg.n_slots -and [int]$cfg.n_slots -gt 1) { [int]$cfg.n_slots } else { 1 }
 $srvArgs = @(
     '--model', $effModelPath,
     '--port', "$Port",
@@ -105,9 +106,12 @@ $srvArgs = @(
     '--ui',
     '--alias', [string]$cfg.alias,
     '-c', "$($cfg.ctx)",
-    '-np', '1',
+    '-np', "$nSlots",
     '-ngl', '99'
 )
+if ($cfg.kv_unified -eq $true) {
+    $srvArgs += '--kv-unified'
+}
 
 if ($cfg.type -eq 'moe') {
     if ([int]$cfg.ncmoe -ge 41) {
