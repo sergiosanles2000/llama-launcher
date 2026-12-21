@@ -17,17 +17,14 @@
  *
  *  2. MOTOR Y MODELOS ACTIVOS (llama.cpp b13554, CUDA 13.5, Clang 22.1.8)
  *  ----------------------------------------------------------------------------------------------------
- *  - Modelo 1 (por defecto): Muse Glimmer 1.5 30B Uncensored IQ4_XS (14,17 GiB, KV q4_0 = solo 234 MiB / 64K).
- *      * 192K RECOMENDADO Hermes (0 CPU, ub256, q4_0, ngram-mod 16/16/32):
- *        ~48,1 t/s prosa ES | ~73,6 t/s codigo | 91K tok reales @ 2.066 t/s PP y 41,1 t/s gen | ~350 MiB libres.
- *      * 256K Contexto masivo (ffn2 CPU, ub256, ngram-mod): ~33,9 / 59,4 t/s, 91K tok @ 1.795 t/s PP.
- *      * 384K Contexto extremo (ffn4 CPU, ub256, ngram-mod): ~24,1 / 32,1 t/s (repos enormes).
- *      * 128K TURBO DFlash-2 (0 CPU, ub128, dflash-ffnQ2 951 MiB + ngram-mod, n_max=8):
- *        ~56,1 t/s prosa ES | ~115,8 t/s codigo | ~155 MiB libres (cerrar apps pesadas).
- *      * 128K Rapido / margen VRAM (0 CPU, ub256, ngram-mod): ~53,4 / 74,2 t/s | ~620 MiB libres.
+ *  - Modelo 1 (por defecto): Muse Glimmer 1.5 30B Uncensored IQ4_XS (14,17 GiB, 100% GPU, 53/53 capas).
+ *      * 128K OPTIMO (muse-iq4-128k, 0 CPU, ub256, q4_0/q4_0, ngram-mod 16/16/32, --load-mode none):
+ *        ~53,4 t/s prosa ES | ~74,2 t/s codigo | ~2.451 t/s prefill | ~620 MiB libres | recarga ~2,3 s.
  *      * IMPORTANTE Jinja: Muse Glimmer 1.5 NO soporta reasoning_effort="none" (solo low/medium/high/xhigh).
  *  - Modelo 2: Qwen4-35B-A3B UD-IQ3_XXS (MoE hibrido recurrente + Vision mmproj en RAM).
- *      * Usa --load-mode none + --moe-cache-mib 2048 + --n-cpu-moe + --ctx-checkpoints 16.
+ *      * 128K OPTIMO (qwen4-iq3-128k, b13554, nc17, moe-cache 2048, ub1024, --ctx-checkpoints 16):
+ *        ~88,7 t/s prosa ES | ~95,4 t/s codigo | ~94,5 t/s @ 15K | ~2.278 t/s prefill | ~1.175 MiB libres.
+ *      * IMPORTANTE Jinja: Qwen4 soporta xhigh/high/low/off (off choca con enable_thinking=true).
  *
  *  3. PRUEBAS DESCARTADAS (NO REPETIR)
  *  ----------------------------------------------------------------------------------------------------

@@ -3,7 +3,7 @@
     Lanzador CLI generico dirigido por datos (configs.json) para llama-server (RTX 5080 + Zen 5).
 #>
 param(
-    [string]$ConfigId = 'muse-iq4-192k',
+    [string]$ConfigId = 'muse-iq4-128k',
     [string]$ModelPath = '',
     [string]$ConfigsPath = 'E:\IA\configs.json',
     [int]$Port = 8080,

@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-21 — Limpieza final a solo perfiles óptimos `128K` + optimización de Qwen4-35B-A3B (`nc17` en `b13554`)
+
+- **Motivo:** el usuario confirmó que solo quiere **`128K`** (contexto suficiente y máxima estabilidad/velocidad). El perfil `128K DFlash-2` dejaba demasiada poca VRAM y llegó a caer a `~2 t/s` por *WDDM VRAM eviction*, y en la prueba de estrés de `50K` tokens hizo *timeout* (`84 MiB` libres en reposo).
+- **Limpieza en `E:\IA\configs.json` y disco:**
+  - Eliminados `muse-iq4-128k-dflash`, `muse-iq4-192k`, `muse-iq4-256k`, `muse-iq4-384k`, `qwen4-iq3-192k`, `qwen4-iq3-256k`.
+  - Eliminado `dflash-Muse-Glimmer-1.5-30B-ffnQ2.gguf` (`951,1 MiB` liberados en `E:`) y todos los scripts/logs temporales de benchmark (`bench_final_tune.py`, `ft_*.log`, `ft_results_*.json`).
+  - Quedan **exactamente 2 perfiles óptimos `128K`** (1 por modelo):
+    1. **`muse-iq4-128k`** (por defecto): `0` CPU, `ub256`, `KV q4_0`, `ngram-mod(16/16/32)`, `~53,4 / 74,2 t/s`, `~2.451 t/s` prefill, **`~620 MiB` libres**.
+    2. **`qwen4-iq3-128k`**: `b13554`, **`nc17`**, `moe-cache 2048`, `ub1024`, `KV q4_0`, visión en RAM, `~88,7 / 95,4 t/s` (`94,5 t/s` @ 15K), `~2.278 t/s` prefill, **`~1.175 MiB` libres**.
+- **Resultados del barrido A/B de `Qwen4-35B-A3B UD-IQ3_XXS` (`b13554`, `128K`, `405 MiB` VRAM base en reposo):**
+  - `nc19`, `cache 2048`: `88,15 / 92,59 t/s` (`87,54` @ 15K, `2.180` PP, `1.861 / 1.791 MiB` libres).
+  - **`nc17`, `cache 2048` (GANADOR):** `88,73 /` **`95,43 t/s`** (**`94,47` @ 15K**, `2.278` PP, **`1.249 / 1.175 MiB` libres**).
+  - `nc16`, `cache 2048`: `96,52 / 88,34 t/s` (`82,85` @ 15K, `2.404` PP, `943 / 869 MiB` libres).
+  - `nc15`, `cache 2048`: `92,48 / 88,76 t/s` (`88,34` @ 15K, `2.427` PP, `639 / 569 MiB` libres).
+  - `nc15`, `cache 2560`: `93,10 / 92,92 t/s` (prefill colapsó a `141 t/s` por presión VRAM: `195 / 184 MiB`).
+  - `nc16`, `cache 2560`: `94,95 / 92,60 t/s` (`87,86` @ 15K, `2.293` PP, `430 / 356 MiB` libres).
+  - `nc17`, `cache 3072`: `80,02 / 82,10 t/s` (`288 / 218 MiB` libres — peor).
+  - `nc18`, `cache 3072`: `87,31 / 90,82 t/s` (`530 / 460 MiB` libres — peor que `nc17/2048`).
+  - `nc15`, `cache 2048`, `ngram-mod(16/16/32)`: `87,88 / 88,31 t/s` (`81,49` @ 15K — descartado, empeora).
+  - Plantilla Jinja de Qwen4 en `b13554`: admite `xhigh`, `high`, `low` y `off` (`off` choca con `enable_thinking=true`; `none` da HTTP 500).
+- **Clientes sincronizados a `128K` (`131072`):** `hermes\context_length_cache.yaml`, `hermes\config.yaml` (`threshold: 0.78` → `102236` / `85196`) y `opencode.json`.
+
+---
+
 ## 2026-12-20 (noche 2) — Reenfoque a contexto amplio real para Hermes Agent (`192K` / `256K` / `384K`)
 
 - **Motivo:** Hermes Agent consume ~13K–32K tokens al arrancar, por lo que `64K` quedaba corto con prompts largos. Eliminados todos los perfiles `64K` en Muse Glimmer y Qwen4.

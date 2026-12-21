@@ -10,10 +10,9 @@ Toda la memoria técnica detallada (hardware, benchmarks A/B y pruebas descartad
 - **GPU**: NVIDIA GeForce RTX 5080 (Blackwell `sm_120`, 16.303 MiB GDDR7, `CUDA_VISIBLE_DEVICES=0`).
 - **RAM**: 32 GB DDR5-6000 (`--cache-ram 2560` para evitar paginación en `C:\pagefile.sys`).
 - **SSD USB `E:\IA`**: regla inviolable, todos los modelos GGUF viven exclusivamente en `E:\IA\models`.
-- **Muse Glimmer 1.5 30B `IQ4_XS` (`b13554`, `100 % GPU`, KV `q4_0` = solo `234 MiB / 64K`)**:
-  - **`192K` Recomendado Hermes (`0` CPU, `ub256`, `ngram-mod 16/16/32`)**: **48.1 t/s** prosa ES · **73.6 t/s** código · **91K tok @ 2.066 t/s prefill / 41.1 t/s gen** · **~350 MiB libres**.
-  - **`256K` Masivo (`ffn2` CPU) / `384K` Extremo (`ffn4` CPU)**: para sesiones y repositorios enormes.
-  - **`128K` TURBO DFlash-2 (`0` CPU, `dflash-ffnQ2` 951 MiB + `ngram-mod`)**: **56.1 t/s** prosa ES · **115.8 t/s** código (sin pérdida de calidad).
+- **Perfiles activos en `configs.json` (solo `128K` óptimos, `b13554`)**:
+  - **Muse Glimmer 1.5 30B `IQ4_XS` (`muse-iq4-128k`, por defecto)**: `0` CPU, `ub256`, `KV q4_0`, `ngram-mod 16/16/32` → **53.4 t/s** prosa ES · **74.2 t/s** código · **2.451 t/s** prefill · **~620 MiB libres**.
+  - **Qwen4-35B-A3B `UD-IQ3_XXS` (`qwen4-iq3-128k`)**: `nc17`, `moe-cache 2048`, `ub1024`, `KV q4_0`, visión en RAM → **88.7 / 95.4 t/s** (**94.5 t/s** @ 15K) · **2.278 t/s** prefill · **~1.175 MiB libres**.
 
 ## Compilar y sincronizar con GitHub
 ```powershell
