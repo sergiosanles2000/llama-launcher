@@ -4,6 +4,19 @@
 
 ---
 
+## 2026-12-21 (tarde) — Qwen4-35B-A3B `MTP` (`draft-mtp`) + `nc21` (`125–149 t/s` con `~1 GiB` VRAM libre)
+
+- **Hallazgo:** al re-testear `--spec-type draft-mtp` en `llama.cpp b13554` con la GPU despejada, la capa MTP integrada (`blk.40.nextn.*`) **sí acelera +30 % a +57 %** frente a `nc17` sin MTP (con apps reales abiertas: `1.138 MiB` VRAM base en reposo).
+- **Resultados A/B reales (`128K`, `moe-cache 2048`, `KV q4_0`, apps abiertas):**
+  - `nc17` (sin MTP): `94,76 / 94,96 t/s`, `478 / 418 MiB` libres.
+  - `nc19` (sin MTP): `94,74 / 92,03 t/s`, `1.070 / 1.010 MiB` libres.
+  - `nc19` + `draft-mtp`: `122,09 / 124,30 t/s`, `268 / 158 MiB` libres.
+  - `nc20` + `draft-mtp`: `133,58 / 140,42 t/s`, `552 / 442 MiB` libres.
+  - **`nc21` + `draft-mtp` (APLICADO):** **`149,16 t/s` prosa / `125,14 t/s` código**, **`1.107 / 997 MiB` libres** (no hace falta bajar de `128K`).
+- **Cambios:** actualizado `qwen4-iq3-128k` en `E:\IA\configs.json` (`ncmoe: 21`, `spec_type: "draft-mtp"`).
+
+---
+
 ## 2026-12-21 — Limpieza final a solo perfiles óptimos `128K` + optimización de Qwen4-35B-A3B (`nc17` en `b13554`)
 
 - **Motivo:** el usuario confirmó que solo quiere **`128K`** (contexto suficiente y máxima estabilidad/velocidad). El perfil `128K DFlash-2` dejaba demasiada poca VRAM y llegó a caer a `~2 t/s` por *WDDM VRAM eviction*, y en la prueba de estrés de `50K` tokens hizo *timeout* (`84 MiB` libres en reposo).
