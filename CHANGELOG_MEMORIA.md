@@ -11,10 +11,10 @@
   - `nc17` (sin MTP): `94,76 / 94,96 t/s`, `478 / 418 MiB` libres.
   - `nc19` (sin MTP): `94,74 / 92,03 t/s`, `1.070 / 1.010 MiB` libres.
   - `nc19` + `draft-mtp`: `122,09 / 124,30 t/s`, `268 / 158 MiB` libres.
-  - **`nc20` + `draft-mtp` (APLICADO):** **`133,58 t/s` prosa / `140,42 t/s` código**, **`552 / 442 MiB` libres**.
-  - `nc21` + `draft-mtp`: `149,16 t/s` prosa / `125,14 t/s` código, `1.107 / 997 MiB` libres.
+  - `nc20` + `draft-mtp`: `133,58 t/s` prosa / `140,42 t/s` código, `552 / 442 MiB` libres.
+  - **`nc21` + `draft-mtp` (APLICADO):** **`149,16 t/s` prosa / `125,14 t/s` código**, **`1.107 / 997 MiB` libres** (priorizando velocidad de prosa/thinking + máximo margen VRAM).
 - **Cambios:**
-  - Actualizado `qwen4-iq3-128k` en `E:\IA\configs.json` (`ncmoe: 20`, `spec_type: "draft-mtp"`).
+  - Actualizado `qwen4-iq3-128k` en `E:\IA\configs.json` (`ncmoe: 21`, `spec_type: "draft-mtp"`).
   - Añadido minimizado a la bandeja del sistema (`NotifyIcon`) en `E:\IA\src\LlamaLauncher.cs`: al cerrar con `X` se oculta en la bandeja manteniendo servidor/estado/log (doble clic o clic derecho → *Abrir* para restaurar; *Salir* para cerrar definitivamente). Recompilado y sincronizado en GitHub.
 
 ---
