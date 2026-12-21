@@ -11,7 +11,7 @@
   - `nc24`: `29,59 / 30,12 t/s` (`89 / 79 MiB` VRAM — *eviction*).
   - `nc26`: `94,88 / 85,75 t/s` (`148 / 96 MiB` VRAM — muy justo).
   - **`nc28` (APLICADO):** **`110,87 t/s` prosa / `98,46 t/s` código**, **`987 / 873 MiB` VRAM libres**, **`7,01 GiB` RAM libres**.
-- **Cambios:** añadido perfil `qwen4-heretic-q4-128k` en `E:\IA\configs.json` (manteniendo `qwen4-iq3-128k` y `muse-iq4-128k`).
+- **Cambios:** añadido perfil `qwen4-heretic-q4-128k` en `E:\IA\configs.json` y eliminado `qwen4-iq3-128k` + carpeta `E:\IA\models\Qwen4-35B-A3B-UD-IQ3_XXS\` (`26,76 GB` liberados en `E:`). Quedan `muse-iq4-128k` y `qwen4-heretic-q4-128k`.
 
 ---
 
