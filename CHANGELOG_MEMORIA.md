@@ -13,7 +13,9 @@
   - `nc19` + `draft-mtp`: `122,09 / 124,30 t/s`, `268 / 158 MiB` libres.
   - **`nc20` + `draft-mtp` (APLICADO):** **`133,58 t/s` prosa / `140,42 t/s` código**, **`552 / 442 MiB` libres**.
   - `nc21` + `draft-mtp`: `149,16 t/s` prosa / `125,14 t/s` código, `1.107 / 997 MiB` libres.
-- **Cambios:** actualizado `qwen4-iq3-128k` en `E:\IA\configs.json` (`ncmoe: 20`, `spec_type: "draft-mtp"`).
+- **Cambios:**
+  - Actualizado `qwen4-iq3-128k` en `E:\IA\configs.json` (`ncmoe: 20`, `spec_type: "draft-mtp"`).
+  - Añadido minimizado a la bandeja del sistema (`NotifyIcon`) en `E:\IA\src\LlamaLauncher.cs`: al cerrar con `X` se oculta en la bandeja manteniendo servidor/estado/log (doble clic o clic derecho → *Abrir* para restaurar; *Salir* para cerrar definitivamente). Recompilado y sincronizado en GitHub.
 
 ---
 
