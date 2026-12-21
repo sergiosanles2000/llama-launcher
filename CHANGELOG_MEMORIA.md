@@ -4,6 +4,17 @@
 
 ---
 
+## 2026-12-21 (noche) — Añadido `Qwen4-35B-A3B Heretic v3 UD-Q4_K_XL` (uncensored 4-bit + `draft-mtp` `nc28`)
+
+- **Descargado en `E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL\`:** `23,02 GB` (pesos) + `10,73 GB` (`n-gram`) = `33,75 GB`.
+- **Resultados A/B reales (`128K`, `moe-cache 2048`, `draft-mtp`, apps abiertas):**
+  - `nc24`: `29,59 / 30,12 t/s` (`89 / 79 MiB` VRAM — *eviction*).
+  - `nc26`: `94,88 / 85,75 t/s` (`148 / 96 MiB` VRAM — muy justo).
+  - **`nc28` (APLICADO):** **`110,87 t/s` prosa / `98,46 t/s` código**, **`987 / 873 MiB` VRAM libres**, **`7,01 GiB` RAM libres**.
+- **Cambios:** añadido perfil `qwen4-heretic-q4-128k` en `E:\IA\configs.json` (manteniendo `qwen4-iq3-128k` y `muse-iq4-128k`).
+
+---
+
 ## 2026-12-21 (tarde) — Qwen4-35B-A3B `MTP` (`draft-mtp`) + `nc21` (`125–149 t/s` con `~1 GiB` VRAM libre)
 
 - **Hallazgo:** al re-testear `--spec-type draft-mtp` en `llama.cpp b13554` con la GPU despejada, la capa MTP integrada (`blk.40.nextn.*`) **sí acelera +30 % a +57 %** frente a `nc17` sin MTP (con apps reales abiertas: `1.138 MiB` VRAM base en reposo).
