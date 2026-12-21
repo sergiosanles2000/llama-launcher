@@ -652,6 +652,8 @@ namespace LlamaLauncherApp
         private Button _btnFreeVram;
         private Button _btnFolder;
         private TextBox _txtLog;
+        private NotifyIcon _trayIcon;
+        private bool _allowExit;
 
         public MainForm(string root)
         {
@@ -673,6 +675,7 @@ namespace LlamaLauncherApp
 
             LoadConfigs();
             BuildUi();
+            InitTrayIcon();
 
             _timer = new System.Windows.Forms.Timer();
             _timer.Interval = 2000;
@@ -1789,8 +1792,50 @@ namespace LlamaLauncherApp
             }
         }
 
+        private void InitTrayIcon()
+        {
+            ContextMenuStrip menu = new ContextMenuStrip();
+            ToolStripMenuItem miOpen = new ToolStripMenuItem("Abrir");
+            miOpen.Click += delegate { RestoreFromTray(); };
+            ToolStripMenuItem miExit = new ToolStripMenuItem("Salir");
+            miExit.Click += delegate
+            {
+                _allowExit = true;
+                Close();
+            };
+            menu.Items.Add(miOpen);
+            menu.Items.Add(new ToolStripSeparator());
+            menu.Items.Add(miExit);
+
+            _trayIcon = new NotifyIcon();
+            _trayIcon.Icon = this.Icon != null ? this.Icon : SystemIcons.Application;
+            _trayIcon.Text = "Llama Launcher";
+            _trayIcon.ContextMenuStrip = menu;
+            _trayIcon.Visible = true;
+            _trayIcon.DoubleClick += delegate { RestoreFromTray(); };
+        }
+
+        private void RestoreFromTray()
+        {
+            Show();
+            WindowState = FormWindowState.Normal;
+            Activate();
+        }
+
         private void OnClosing(object sender, FormClosingEventArgs e)
         {
+            if (!_allowExit && e.CloseReason == CloseReason.UserClosing)
+            {
+                e.Cancel = true;
+                Hide();
+                return;
+            }
+            if (_trayIcon != null)
+            {
+                _trayIcon.Visible = false;
+                _trayIcon.Dispose();
+                _trayIcon = null;
+            }
             _timer.Stop();
             if (!_chkKeep.Checked && _state != SrvState.Stopped)
             {
