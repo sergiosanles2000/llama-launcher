@@ -12,6 +12,8 @@
     "batch": 1024,
     "ubatch": 256,
     "cache_ram_mib": 2560,
+    "cache_disk_mib": 12288,
+    "reasoning_budget": 8192,
     "load_mode": "none",
     "kv_type_k": "q4_0",
     "kv_type_v": "q4_0",
@@ -39,11 +41,15 @@
     "ctx": 196608,
     "n_slots": 3,
     "kv_unified": true,
+    "kv_unified_per_slot": 131072,
+    "kv_unified_preempt": true,
     "ncmoe": 29,
     "moe_cache_mib": 2048,
     "batch": 1024,
     "ubatch": 1024,
     "cache_ram_mib": 2560,
+    "cache_disk_mib": 12288,
+    "reasoning_budget": 8192,
     "load_mode": "none",
     "kv_type_k": "q4_0",
     "kv_type_v": "q4_0",
@@ -52,10 +58,9 @@
     "use_mmproj": true,
     "ctx_checkpoints": 16,
     "checkpoint_min_step": 2048,
-    "samplers": "top_k;top_p;min_p;temperature",
+    "samplers": "top_k;top_p;temperature",
     "temp": 1.0,
     "top_p": 0.95,
-    "top_k": 20,
-    "min_p": 0
+    "top_k": 20
   }
 ]

@@ -4,6 +4,30 @@
 
 ---
 
+## 2026-12-31 — Corrección crítica `draft-mtp`, `-cdisk`, sincronización completa, telemetría multi-slot y mejoras en `chat.html`
+
+- **Encargo 1 (`E:\IA\bench\start_llama.ps1`, `E:\IA\configs.json`, OpenCode y Hermes):**
+  - Añadida rama `elseif ($effSpec -eq 'draft-mtp')` (`--spec-type draft-mtp`) en `start_llama.ps1`; se mantiene activo también en `-SpecMode code` para modelos MoE con `draft-mtp` (antes caía silenciosamente a `spec=none` y se ignoraban 30 tensores `blk.40.nextn.*`).
+  - Añadido soporte opcional para `kv_unified_per_slot` (`--kv-unified-per-slot`), `kv_unified_preempt` (`--kv-unified-preempt`), `cache_disk_mib` (`-cdisk E:\IA\bench\prompt_cache --cache-disk-max-size N --cache-disk-min-tokens 2048`), `reasoning_budget` (`--reasoning-budget N`), `moe_cache_cpu_share` (`--moe-cache-cpu-share F`) y `backend_sampling` (desactivado por defecto para eliminar el warning `backend sampling is not compatible with grammar`).
+  - `-SyncOpenCode` ahora sincroniza también `model.default` y `providers.llama.model` en `hermes\config.yaml` al alias activo, fuerza `idle_compact_after_seconds: 0`, y activa/desactiva `delegation` (`$nSlots -gt 1`) y `vision` (`$useVision`).
+  - Actualizado `configs.json`: `qwen4-heretic-q4-128k` (`samplers: "top_k;top_p;temperature"`, sin `min_p`, `kv_unified_per_slot: 131072`, `kv_unified_preempt: true`, `reasoning_budget: 8192`, `cache_disk_mib: 12288`) y `muse-iq4-128k` (`reasoning_budget: 8192`, `cache_disk_mib: 12288`).
+  - Registrado `qwen4-35b-a3b-heretic` en `C:\Users\gamep\.config\opencode\opencode.json` sin variante `"none"` (solo `low`/`high`/`xhigh`, evitando HTTP 500 en Jinja).
+  - Corregidas regresiones en Hermes: `idle_compact_after_seconds: 0` en `config.yaml`, `muse-glimmer-1.5-30b: 131072` en `context_length_cache.yaml`, `llama::qwen4-35b-a3b-heretic` → `low` y `custom:llama::muse-glimmer-1.5-30b` → `low` en `ui-preferences.json`.
+- **Encargo 2 (`E:\IA\src\LlamaLauncher.cs`, C# 5.0):**
+  - `RefreshSlotInfo()` ahora recorre todos los slots de `/slots` y muestra formato multi-slot (`"1/3 slots · 67.8K / 196K"`) cuando hay >1 slot.
+  - `StartServer()` inicializa `_lastSpecText` con el `SpecType` real del perfil en modo `Auto`.
+  - `UpdateMetricsFromLine()` captura la línea de arranque `[id] alias=... spec=...` para mostrar el motor especulativo real desde el inicio.
+- **Encargo 3 (`E:\IA\chat.html`, 100 % vanilla offline):**
+  - Opción «Sin razonamiento» corregida a `chat_template_kwargs: { enable_thinking: false }` (evita HTTP 500 en `b13554`).
+  - Temperatura por defecto leída desde `/props` (`default_generation_settings.params.temp`).
+  - Soporte multimodal de visión (botón de clip, `Ctrl+V` y arrastrar/soltar con miniatura y envío `image_url`).
+  - Renderizador Markdown seguro (HTML escapado) para bloques ```` ``` ```` con botón **Copiar**, código inline, negritas y listas.
+  - Botón para omitir `reasoning_content` antiguo del historial y ahorrar contexto.
+- **Encargo 4 (`E:\IA\bench\tune_qwen4_heretic.py`):**
+  - Creado script autocontenido de benchmark A/B en puerto temporal `8099` (`draft-mtp` `nc29` vs `nc30`, y `--moe-cache-cpu-share` en `[0.0, 0.20, 0.35]`, descartando configs con `< 450 MiB` VRAM libres).
+
+---
+
 ## 2026-12-21 (noche) — Añadido `Qwen4-35B-A3B Heretic v3 UD-Q4_K_XL` (uncensored 4-bit + `draft-mtp` `nc28`)
 
 - **Descargado en `E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL\`:** `23,02 GB` (pesos) + `10,73 GB` (`n-gram`) = `33,75 GB`.

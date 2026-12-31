@@ -34,7 +34,10 @@ if (-not (Test-Path -LiteralPath $effModelPath)) {
     throw "No existe el modelo: $effModelPath"
 }
 
-# Sincronizar contexto de OpenCode y Hermes Agent si se solicita
+$nSlots = if ($cfg.n_slots -and [int]$cfg.n_slots -gt 1) { [int]$cfg.n_slots } else { 1 }
+$useVision = ((-not $NoVision) -and ($cfg.use_mmproj -eq $true))
+
+# Sincronizar contexto y ajustes de OpenCode y Hermes Agent si se solicita
 if ($SyncOpenCode) {
     $alias = [string]$cfg.alias
     $ctxInt = [int]$cfg.ctx
@@ -73,18 +76,40 @@ if ($SyncOpenCode) {
         }
     }
 
-    # 3) Hermes Agent: config.yaml (threshold 78%, proactive_prune 65%)
+    # 3) Hermes Agent: config.yaml (modelo activo, threshold 78%, prune 65%, idle_compact=0, delegation/vision)
     $hCfg = Join-Path $env:LOCALAPPDATA 'hermes\config.yaml'
     if (Test-Path -LiteralPath $hCfg) {
         try {
             $threshTok = [int]([Math]::Floor($ctxInt * 0.78))
             $pruneTok  = [int]([Math]::Floor($ctxInt * 0.65))
             $cfgTxt = Get-Content -LiteralPath $hCfg -Raw -Encoding UTF8
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?ms)(^model:\s*\r?\n(?:\s+.*\r?\n)*?\s+default:\s*)\S+', "`${1}$alias")
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?ms)(^providers:\s*\r?\n\s+llama:\s*\r?\n(?:\s+.*\r?\n)*?\s+model:\s*)\S+', "`${1}$alias")
             $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold:\s*)[0-9.]+\s*$', '${1}0.78')
             $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold_tokens:\s*)\d+\s*$', "`${1}$threshTok")
             $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*proactive_prune_tokens:\s*)\d+\s*$', "`${1}$pruneTok")
+            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*idle_compact_after_seconds:\s*)\d+\s*$', '${1}0')
+
+            # Activar/desactivar delegation y vision en platform_toolsets.cli
+            $cliMatch = [regex]::Match($cfgTxt, '(?ms)(^platform_toolsets:\s*\r?\n\s+cli:\s*\r?\n)((?:    - .*\r?\n)+)')
+            if ($cliMatch.Success) {
+                $itemLines = ($cliMatch.Groups[2].Value -split "\r?\n") | Where-Object { $_ -match '^\s*-\s+\S+' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }
+                $toolList = New-Object System.Collections.Generic.List[string]
+                foreach ($it in $itemLines) {
+                    if ($it -ne 'delegation' -and $it -ne 'vision') {
+                        [void]$toolList.Add($it)
+                    }
+                }
+                if ($nSlots -gt 1) { [void]$toolList.Add('delegation') }
+                if ($useVision)    { [void]$toolList.Add('vision') }
+                $sortedTools = $toolList | Sort-Object -Unique
+                $nl = if ($cfgTxt.Contains("`r`n")) { "`r`n" } else { "`n" }
+                $newBlock = ($sortedTools | ForEach-Object { "    - $_" }) -join $nl
+                $cfgTxt = $cfgTxt.Substring(0, $cliMatch.Groups[2].Index) + $newBlock + $nl + $cfgTxt.Substring($cliMatch.Groups[2].Index + $cliMatch.Groups[2].Length)
+            }
+
             Set-Content -LiteralPath $hCfg -Value $cfgTxt -Encoding UTF8 -NoNewline
-            Write-Host "[Sync] Hermes config -> threshold=0.78 ($threshTok tok), prune=$pruneTok tok"
+            Write-Host "[Sync] Hermes config -> model=$alias, threshold=0.78 ($threshTok tok), prune=$pruneTok tok, idle_compact=0, delegation=$($nSlots -gt 1), vision=$useVision"
         } catch {
             Write-Host "[Sync] AVISO Hermes config: $($_.Exception.Message)"
         }
@@ -98,7 +123,6 @@ $physThreads = [Math]::Max(4, [int]($logThreads / 2))
 $loadMode = if ($cfg.load_mode) { [string]$cfg.load_mode } else { 'none' }
 $batchSize = if ($cfg.batch -and [int]$cfg.batch -gt 0) { [int]$cfg.batch } else { [Math]::Max([int]$cfg.ubatch, 1024) }
 
-$nSlots = if ($cfg.n_slots -and [int]$cfg.n_slots -gt 1) { [int]$cfg.n_slots } else { 1 }
 $srvArgs = @(
     '--model', $effModelPath,
     '--port', "$Port",
@@ -111,6 +135,12 @@ $srvArgs = @(
 )
 if ($cfg.kv_unified -eq $true) {
     $srvArgs += '--kv-unified'
+    if ($cfg.kv_unified_per_slot -and [int]$cfg.kv_unified_per_slot -gt 0) {
+        $srvArgs += @('--kv-unified-per-slot', "$($cfg.kv_unified_per_slot)")
+    }
+    if ($cfg.kv_unified_preempt -eq $true) {
+        $srvArgs += '--kv-unified-preempt'
+    }
 }
 
 if ($cfg.type -eq 'moe') {
@@ -121,6 +151,10 @@ if ($cfg.type -eq 'moe') {
     }
     if ([int]$cfg.moe_cache_mib -gt 0) {
         $srvArgs += @('--moe-cache-mib', "$($cfg.moe_cache_mib)")
+    }
+    if ($null -ne $cfg.moe_cache_cpu_share -and [double]$cfg.moe_cache_cpu_share -gt 0) {
+        $shareStr = ([double]$cfg.moe_cache_cpu_share).ToString([System.Globalization.CultureInfo]::InvariantCulture)
+        $srvArgs += @('--moe-cache-cpu-share', $shareStr)
     }
 } elseif ($cfg.n_cpu_ffn -and [int]$cfg.n_cpu_ffn -gt 0) {
     $srvArgs += @('--n-cpu-ffn', "$($cfg.n_cpu_ffn)")
@@ -134,13 +168,28 @@ $srvArgs += @(
     '--flash-attn', 'on',
     '-b', "$batchSize",
     '-ub', "$($cfg.ubatch)",
-    '-bs',
     '-t', "$physThreads",
     '-tb', "$logThreads",
     '--prio', '1',
     '--cache-ram', "$($cfg.cache_ram_mib)",
     '--jinja'
 )
+
+if ($cfg.backend_sampling -eq $true) {
+    $srvArgs += '-bs'
+}
+
+if ($cfg.cache_disk_mib -and [int]$cfg.cache_disk_mib -gt 0) {
+    $diskCacheDir = 'E:\IA\bench\prompt_cache'
+    if (-not (Test-Path -LiteralPath $diskCacheDir)) {
+        New-Item -ItemType Directory -Path $diskCacheDir -Force | Out-Null
+    }
+    $srvArgs += @('-cdisk', $diskCacheDir, '--cache-disk-max-size', "$($cfg.cache_disk_mib)", '--cache-disk-min-tokens', '2048')
+}
+
+if ($cfg.reasoning_budget -and [int]$cfg.reasoning_budget -gt 0) {
+    $srvArgs += @('--reasoning-budget', "$($cfg.reasoning_budget)")
+}
 
 if ($cfg.ctx_checkpoints -and [int]$cfg.ctx_checkpoints -gt 0) {
     $srvArgs += @('--ctx-checkpoints', "$($cfg.ctx_checkpoints)", '--checkpoint-min-step', "$($cfg.checkpoint_min_step)")
@@ -157,7 +206,7 @@ if ($cfg.samplers -and ([string]$cfg.samplers).Trim().Length -gt 0) {
     if ($null -ne $cfg.top_k) {
         $srvArgs += @('--top-k', "$($cfg.top_k)")
     }
-    if ($null -ne $cfg.min_p) {
+    if ($null -ne $cfg.min_p -and ([string]$cfg.samplers) -match 'min_p') {
         $srvArgs += @('--min-p', "$($cfg.min_p)")
     }
 }
@@ -169,7 +218,11 @@ $specLabel = 'none'
 $effSpec = if ($SpecMode -eq 'off') {
     'none'
 } elseif ($SpecMode -eq 'code') {
-    if ($cfg.type -eq 'moe') { 'none' } else { 'ngram-mod' }
+    if ($cfg.type -eq 'moe') {
+        if ($cfg.spec_type -eq 'draft-mtp') { 'draft-mtp' } else { 'none' }
+    } else {
+        'ngram-mod'
+    }
 } else {
     if ($cfg.spec_type) { [string]$cfg.spec_type } else { 'none' }
 }
@@ -201,6 +254,9 @@ if ($SpecMode -eq 'auto' -and $cfg.use_draft) {
             $specLabel = "dflash2($($draft.Name),n=$($cfg.draft_n_max))"
         }
     }
+} elseif ($effSpec -eq 'draft-mtp') {
+    $srvArgs += @('--spec-type', 'draft-mtp')
+    $specLabel = 'draft-mtp'
 } elseif ($effSpec -eq 'ngram-mod') {
     $nMatch = if ($cfg.spec_ngram_match -and [int]$cfg.spec_ngram_match -gt 0) { [int]$cfg.spec_ngram_match } else { 16 }
     $nMin   = if ($cfg.spec_ngram_min -and [int]$cfg.spec_ngram_min -gt 0)   { [int]$cfg.spec_ngram_min }   else { 16 }
@@ -221,7 +277,7 @@ if ($SpecMode -eq 'auto' -and $cfg.use_draft) {
     $specLabel = "ngram-simple($n/$m/h$h)"
 }
 
-if ((-not $NoVision) -and $cfg.use_mmproj) {
+if ($useVision) {
     $mmproj = Get-ChildItem -LiteralPath $modelDir -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
     if (-not $mmproj) {
         $mmproj = Get-ChildItem -LiteralPath 'E:\IA\models' -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1

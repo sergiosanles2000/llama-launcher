@@ -1130,10 +1130,26 @@ namespace LlamaLauncherApp
                 _prefillStatus = null;
                 _activeAlias = cfg.Alias;
                 _activeCtx = cfg.Ctx;
-                _lastSpecText = "Spec: " + SelectedSpecArg();
+                string specMode = SelectedSpecArg();
+                string initSpec = cfg.SpecType != null && cfg.SpecType.Length > 0 ? cfg.SpecType : "none";
+                if (specMode == "off")
+                {
+                    initSpec = "off";
+                }
+                else if (specMode == "code")
+                {
+                    if (cfg.Type == "moe")
+                    {
+                        initSpec = (cfg.SpecType == "draft-mtp") ? "draft-mtp" : "none";
+                    }
+                    else
+                    {
+                        initSpec = "ngram-mod";
+                    }
+                }
+                _lastSpecText = "Spec: " + initSpec;
                 OpenLog();
 
-                string specMode = SelectedSpecArg();
                 string extraFlags = "";
                 if (!cfg.UseMmproj || !_chkVision.Checked)
                 {
@@ -1426,23 +1442,53 @@ namespace LlamaLauncherApp
                         object[] arr = js.DeserializeObject(slotsJson) as object[];
                         if (arr != null && arr.Length > 0)
                         {
-                            Dictionary<string, object> s0 = arr[0] as Dictionary<string, object>;
-                            if (s0 != null)
+                            int totalSlots = arr.Length;
+                            int activeSlots = 0;
+                            int sumUsed = 0;
+                            int maxUsed = 0;
+                            int totalCtx = _activeCtx;
+
+                            for (int i = 0; i < arr.Length; i++)
                             {
-                                int nCtx = _activeCtx;
-                                object oCtx;
-                                if (s0.TryGetValue("n_ctx", out oCtx) && oCtx != null)
+                                Dictionary<string, object> s = arr[i] as Dictionary<string, object>;
+                                if (s == null)
                                 {
-                                    nCtx = Convert.ToInt32(oCtx);
+                                    continue;
                                 }
+                                object oCtx;
+                                if (s.TryGetValue("n_ctx", out oCtx) && oCtx != null)
+                                {
+                                    int sCtx = Convert.ToInt32(oCtx);
+                                    if (sCtx > totalCtx)
+                                    {
+                                        totalCtx = sCtx;
+                                    }
+                                }
+                                bool isProc = false;
+                                object oProc;
+                                if (s.TryGetValue("is_processing", out oProc) && oProc != null)
+                                {
+                                    isProc = Convert.ToBoolean(oProc);
+                                }
+                                int stVal = 0;
+                                object oSt;
+                                if (s.TryGetValue("state", out oSt) && oSt != null)
+                                {
+                                    int.TryParse(Convert.ToString(oSt, CultureInfo.InvariantCulture), out stVal);
+                                }
+                                if (isProc || stVal != 0)
+                                {
+                                    activeSlots++;
+                                }
+
                                 int used = 0;
                                 object oNt;
-                                if (s0.TryGetValue("n_decoded", out oNt) && oNt != null)
+                                if (s.TryGetValue("n_decoded", out oNt) && oNt != null)
                                 {
                                     used = Convert.ToInt32(oNt);
                                 }
                                 object oP;
-                                if (s0.TryGetValue("next_token", out oP) && oP is object[])
+                                if (s.TryGetValue("next_token", out oP) && oP is object[])
                                 {
                                     object[] ntArr = (object[])oP;
                                     if (ntArr.Length > 0 && ntArr[0] is Dictionary<string, object>)
@@ -1454,9 +1500,27 @@ namespace LlamaLauncherApp
                                         }
                                     }
                                 }
-                                if (nCtx > 0)
+                                if (used > 0)
                                 {
-                                    slotTxt = string.Format("{0:0.0}K / {1}K", used / 1024.0, nCtx / 1024);
+                                    sumUsed += used;
+                                    if (used > maxUsed)
+                                    {
+                                        maxUsed = used;
+                                    }
+                                }
+                            }
+
+                            if (totalCtx > 0)
+                            {
+                                int dispUsed = totalSlots > 1 ? Math.Min(sumUsed, totalCtx) : maxUsed;
+                                if (totalSlots > 1)
+                                {
+                                    slotTxt = string.Format("{0}/{1} slots · {2:0.0}K / {3}K",
+                                        activeSlots, totalSlots, dispUsed / 1024.0, totalCtx / 1024);
+                                }
+                                else
+                                {
+                                    slotTxt = string.Format("{0:0.0}K / {1}K", dispUsed / 1024.0, totalCtx / 1024);
                                 }
                             }
                         }
@@ -1643,6 +1707,24 @@ namespace LlamaLauncherApp
 
         private void UpdateMetricsFromLine(string line)
         {
+            // Linea de arranque: [id] alias=... spec=...
+            if (line.IndexOf("alias=", StringComparison.Ordinal) >= 0 &&
+                line.IndexOf("spec=", StringComparison.Ordinal) >= 0)
+            {
+                int spIdx = line.IndexOf("spec=", StringComparison.Ordinal);
+                if (spIdx >= 0)
+                {
+                    int end = line.IndexOf(' ', spIdx + 5);
+                    string spName = (end > spIdx ? line.Substring(spIdx + 5, end - spIdx - 5) : line.Substring(spIdx + 5)).Trim();
+                    if (spName.Length > 0)
+                    {
+                        _lastSpecText = "Spec: " + spName;
+                        _cardGen.SetData("--.- tok/s", _lastSpecText, AccentGreen);
+                    }
+                }
+                return;
+            }
+
             // Prefill en progreso
             if (line.IndexOf("prompt processing, n_tokens =", StringComparison.Ordinal) >= 0)
             {
