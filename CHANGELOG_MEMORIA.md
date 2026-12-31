@@ -36,6 +36,9 @@
   - `np1` (`-np 1`): Prosa **`50,00 t/s`** | Código **`50,61 t/s`** | Prefill ~8K `2.220,3 t/s` | VRAM reposo `355 MiB` / mín **`343 MiB`**.
   - `np2-kvu` (`-np 2 --kv-unified --kv-unified-per-slot 131072 --kv-unified-preempt`): Prosa `49,53 t/s` | Código `50,13 t/s` | Prefill ~8K `2.259,8 t/s` | VRAM reposo `331 MiB` / mín **`319 MiB`** (`-24 MiB`, por debajo del umbral de `520 MiB`).
   - **Decisión aplicada:** mantener `-np 1` en `muse-iq4-128k` y activar solo `"ctx_checkpoints": 16` y `"checkpoint_min_step": 4096`.
+- **Hotfix crítico en `E:\IA\bench\start_llama.ps1` (`-SyncOpenCode`):**
+  - El regex multilínea `(?ms)(^providers:.*(?:\s+.*\r?\n)*?...)` provocaba *catastrophic backtracking* en .NET Regex y dejaba colgado el arranque antes de lanzar `llama-server.exe`.
+  - Sustituido por parser lineal línea a línea (O(n), `< 10 ms`) para sincronizar `model.default`, `providers.llama.model`, `threshold`, `threshold_tokens`, `proactive_prune_tokens`, `idle_compact_after_seconds: 0`, `delegation` y `vision`.
 
 ---
 

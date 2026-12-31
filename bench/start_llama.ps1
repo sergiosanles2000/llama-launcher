@@ -83,31 +83,74 @@ if ($SyncOpenCode) {
             $threshTok = [int]([Math]::Floor($ctxInt * 0.78))
             $pruneTok  = [int]([Math]::Floor($ctxInt * 0.65))
             $cfgTxt = Get-Content -LiteralPath $hCfg -Raw -Encoding UTF8
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?ms)(^model:\s*\r?\n(?:\s+.*\r?\n)*?\s+default:\s*)\S+', "`${1}$alias")
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?ms)(^providers:\s*\r?\n\s+llama:\s*\r?\n(?:\s+.*\r?\n)*?\s+model:\s*)\S+', "`${1}$alias")
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold:\s*)[0-9.]+\s*$', '${1}0.78')
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*threshold_tokens:\s*)\d+\s*$', "`${1}$threshTok")
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*proactive_prune_tokens:\s*)\d+\s*$', "`${1}$pruneTok")
-            $cfgTxt = [regex]::Replace($cfgTxt, '(?m)^(\s*idle_compact_after_seconds:\s*)\d+\s*$', '${1}0')
+            $nl = if ($cfgTxt.Contains("`r`n")) { "`r`n" } else { "`n" }
+            $cfgLines = $cfgTxt -split "\r?\n"
+            $section = ''
+            $subSection = ''
+            $inCliTools = $false
+            $outLines = New-Object System.Collections.Generic.List[string]
+            $cliTools = New-Object System.Collections.Generic.List[string]
 
-            # Activar/desactivar delegation y vision en platform_toolsets.cli
-            $cliMatch = [regex]::Match($cfgTxt, '(?ms)(^platform_toolsets:\s*\r?\n\s+cli:\s*\r?\n)((?:    - .*\r?\n)+)')
-            if ($cliMatch.Success) {
-                $itemLines = ($cliMatch.Groups[2].Value -split "\r?\n") | Where-Object { $_ -match '^\s*-\s+\S+' } | ForEach-Object { ($_ -replace '^\s*-\s+', '').Trim() }
-                $toolList = New-Object System.Collections.Generic.List[string]
-                foreach ($it in $itemLines) {
-                    if ($it -ne 'delegation' -and $it -ne 'vision') {
-                        [void]$toolList.Add($it)
+            $flushCliTools = {
+                if ($inCliTools) {
+                    if ($nSlots -gt 1) { [void]$cliTools.Add('delegation') }
+                    if ($useVision)    { [void]$cliTools.Add('vision') }
+                    $sortedTools = $cliTools | Sort-Object -Unique
+                    foreach ($st in $sortedTools) {
+                        [void]$outLines.Add("    - $st")
                     }
+                    $cliTools.Clear()
+                    $inCliTools = $false
                 }
-                if ($nSlots -gt 1) { [void]$toolList.Add('delegation') }
-                if ($useVision)    { [void]$toolList.Add('vision') }
-                $sortedTools = $toolList | Sort-Object -Unique
-                $nl = if ($cfgTxt.Contains("`r`n")) { "`r`n" } else { "`n" }
-                $newBlock = ($sortedTools | ForEach-Object { "    - $_" }) -join $nl
-                $cfgTxt = $cfgTxt.Substring(0, $cliMatch.Groups[2].Index) + $newBlock + $nl + $cfgTxt.Substring($cliMatch.Groups[2].Index + $cliMatch.Groups[2].Length)
             }
 
+            foreach ($ln in $cfgLines) {
+                if ($inCliTools) {
+                    if ($ln -match '^\s{4}-\s+(\S+)\s*$') {
+                        $tName = $matches[1]
+                        if ($tName -ne 'delegation' -and $tName -ne 'vision') {
+                            [void]$cliTools.Add($tName)
+                        }
+                        continue
+                    } else {
+                        & $flushCliTools
+                    }
+                }
+
+                if ($ln -match '^([A-Za-z_][A-Za-z0-9_]*):\s*$') {
+                    $section = $matches[1]
+                    $subSection = ''
+                    [void]$outLines.Add($ln)
+                    continue
+                }
+                if ($ln -match '^\s{2}([A-Za-z_][A-Za-z0-9_]*):\s*$') {
+                    $subSection = $matches[1]
+                    if ($section -eq 'platform_toolsets' -and $subSection -eq 'cli') {
+                        $inCliTools = $true
+                    }
+                    [void]$outLines.Add($ln)
+                    continue
+                }
+
+                if ($section -eq 'model' -and $ln -match '^(\s{2}default:\s*)\S+\s*$') {
+                    [void]$outLines.Add($matches[1] + $alias)
+                } elseif ($section -eq 'providers' -and $subSection -eq 'llama' -and $ln -match '^(\s{4}model:\s*)\S+\s*$') {
+                    [void]$outLines.Add($matches[1] + $alias)
+                } elseif ($ln -match '^(\s*threshold:\s*)[0-9.]+\s*$') {
+                    [void]$outLines.Add($matches[1] + '0.78')
+                } elseif ($ln -match '^(\s*threshold_tokens:\s*)\d+\s*$') {
+                    [void]$outLines.Add($matches[1] + $threshTok)
+                } elseif ($ln -match '^(\s*proactive_prune_tokens:\s*)\d+\s*$') {
+                    [void]$outLines.Add($matches[1] + $pruneTok)
+                } elseif ($ln -match '^(\s*idle_compact_after_seconds:\s*)\d+\s*$') {
+                    [void]$outLines.Add($matches[1] + '0')
+                } else {
+                    [void]$outLines.Add($ln)
+                }
+            }
+            & $flushCliTools
+
+            $cfgTxt = $outLines -join $nl
             Set-Content -LiteralPath $hCfg -Value $cfgTxt -Encoding UTF8 -NoNewline
             Write-Host "[Sync] Hermes config -> model=$alias, threshold=0.78 ($threshTok tok), prune=$pruneTok tok, idle_compact=0, delegation=$($nSlots -gt 1), vision=$useVision"
         } catch {
