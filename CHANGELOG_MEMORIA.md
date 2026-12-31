@@ -32,6 +32,10 @@
     - `nc29-cs0.20` (descartado): Prosa `81,37 t/s` | Código `104,51 t/s` | Prefill 12K `2.383,3 t/s` | `503 MiB` libres.
     - `nc29-cs0.35` (descartado): Prosa `66,67 t/s` | Código `107,60 t/s` | Prefill 12K `2.405,5 t/s` | `503 MiB` libres.
   - **Conclusión:** mantener `ncmoe: 29`, `spec_type: "draft-mtp"` y sin `--moe-cache-cpu-share` (`0.0`).
+- **Optimización `muse-iq4-128k` (`ctx_checkpoints=16`, `checkpoint_min_step=4096`) + A/B `-np 1` vs `-np 2 --kv-unified` (`1.063 MiB` VRAM base en reposo):**
+  - `np1` (`-np 1`): Prosa **`50,00 t/s`** | Código **`50,61 t/s`** | Prefill ~8K `2.220,3 t/s` | VRAM reposo `355 MiB` / mín **`343 MiB`**.
+  - `np2-kvu` (`-np 2 --kv-unified --kv-unified-per-slot 131072 --kv-unified-preempt`): Prosa `49,53 t/s` | Código `50,13 t/s` | Prefill ~8K `2.259,8 t/s` | VRAM reposo `331 MiB` / mín **`319 MiB`** (`-24 MiB`, por debajo del umbral de `520 MiB`).
+  - **Decisión aplicada:** mantener `-np 1` en `muse-iq4-128k` y activar solo `"ctx_checkpoints": 16` y `"checkpoint_min_step": 4096`.
 
 ---
 
