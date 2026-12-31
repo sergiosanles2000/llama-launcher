@@ -17,11 +17,11 @@ Referencia de los parámetros aplicados en el PC para trabajar contra `http://12
 ---
 
 ## 2. OpenCode (`~/.config/opencode/opencode.json`)
-- Registrados ambos modelos en `providers.llama.models`:
-  - **`muse-glimmer-1.5-30b`** (`limit.context: 131072`, `limit.output: 16384`, variantes `low`/`medium`/`high`/`xhigh`).
-  - **`qwen4-35b-a3b`** (`limit.context: 131072`, `limit.output: 16384`, variantes `none`/`low`/`high`/`xhigh`).
-- `compaction`: `auto: true`, `buffer: "20%"`, `keep.tokens: 20000`.
-- Desde `LlamaLauncher.exe`, marcar **Sincronizar OpenCode** actualiza `limit.context` automáticamente al iniciar un perfil diferente (p. ej. `160K` o `192K`).
+- Registrados los perfiles locales en `providers.llama.models`:
+  - **`muse-glimmer-1.5-30b`** (`limit.context: 131072`, `limit.output: 32768`, `input: ["text", "image"]`, variantes `low`/`medium`/`high`/`xhigh`).
+  - **`qwen4-35b-a3b-heretic`** (`limit.context: 196608`, `limit.output: 32768`, `input: ["text", "image"]`, variantes `low`/`high`/`xhigh`).
+- `compaction`: `auto: true`, `buffer: "27%"`, `keep.tokens: 20000`.
+- Desde `LlamaLauncher.exe`, marcar **Sincronizar Hermes y OpenCode** actualiza `limit.context`, modelo activo y toolsets (`vision` / `delegation`) automáticamente al iniciar cualquier perfil.
 
 ---
 

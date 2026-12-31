@@ -4,6 +4,18 @@
 
 ---
 
+## 2026-12-31 (tarde) — Activada Visión (`mmproj Q8_0` en RAM, `0 MiB` VRAM) + `reasoning_budget: 24576` en Muse Glimmer 1.5 30B
+
+- **Visión multimodal activada en `muse-iq4-128k` (`0 MiB` de VRAM extra):**
+  - Descargado `unsloth/Muse-Glimmer-1.5-30B-GGUF` → `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` (`1.960,08 MB` / `1,91 GiB`) directamente en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\`.
+  - Movido `mmproj-qwen4-35b-a3b-bf16.gguf` dentro de `E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL\` y eliminado en `E:\IA\bench\start_llama.ps1` el fallback genérico a la raíz `E:\IA\models` para evitar cruces de `mmproj` entre arquitecturas distintas.
+  - Activado `"use_mmproj": true` en `muse-iq4-128k` (`E:\IA\configs.json`, cargado con `--no-mmproj-offload` en RAM DDR5) y añadido `"image"` en `capabilities.input` de `muse-glimmer-1.5-30b` en `C:\Users\gamep\.config\opencode\opencode.json`.
+  - **Prueba real multimodal verificada (`:8098/v1/chat/completions`):** imagen PNG reconocida al 100 % (*"Aparece un círculo rojo sobre el fondo blanco."*), **`48,14 tok/s`** en frase corta, consumo en GPU idéntico (`839 MiB` idle → `15.577 MiB` cargado / `15.585 MiB` tras imagen, **`401 / 393 MiB` VRAM libres**, `0` *eviction* WDDM).
+- **Ampliación de presupuesto de razonamiento para modo `high` / `xhigh` (`0 MiB` VRAM):**
+  - Subido `"reasoning_budget"` de `8192` a **`24576`** en `muse-iq4-128k` y `qwen4-heretic-q4-128k` (`E:\IA\configs.json`), y `limit.output` de `16384` a **`32768`** en `opencode.json` para que las consultas difíciles en `high`/`xhigh` desarrollen toda la cadena de pensamiento sin truncarse.
+
+---
+
 ## 2026-12-31 — Corrección crítica `draft-mtp`, `-cdisk`, sincronización completa, telemetría multi-slot y mejoras en `chat.html`
 
 - **Encargo 1 (`E:\IA\bench\start_llama.ps1`, `E:\IA\configs.json`, OpenCode y Hermes):**

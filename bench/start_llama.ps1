@@ -321,12 +321,18 @@ if ($SpecMode -eq 'auto' -and $cfg.use_draft) {
 }
 
 if ($useVision) {
-    $mmproj = Get-ChildItem -LiteralPath $modelDir -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+    $mmproj = $null
+    if ($cfg.mmproj_file -and ([string]$cfg.mmproj_file).Trim().Length -gt 0) {
+        $candMm = Join-Path $modelDir ([string]$cfg.mmproj_file)
+        if (Test-Path -LiteralPath $candMm) { $mmproj = Get-Item -LiteralPath $candMm }
+    }
     if (-not $mmproj) {
-        $mmproj = Get-ChildItem -LiteralPath 'E:\IA\models' -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
+        $mmproj = Get-ChildItem -LiteralPath $modelDir -Filter '*mmproj*.gguf' -ErrorAction SilentlyContinue | Select-Object -First 1
     }
     if ($mmproj) {
         $srvArgs += @('--mmproj', $mmproj.FullName, '--no-mmproj-offload')
+    } else {
+        Write-Host "[AVISO] No se encontro archivo *mmproj*.gguf en $modelDir; iniciando sin vision."
     }
 }
 
