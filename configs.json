@@ -13,7 +13,6 @@
     "ubatch": 256,
     "cache_ram_mib": 2560,
     "cache_disk_mib": 12288,
-    "reasoning_budget": 4096,
     "load_mode": "none",
     "kv_type_k": "q4_0",
     "kv_type_v": "q4_0",
@@ -25,11 +24,10 @@
     "use_mmproj": true,
     "ctx_checkpoints": 16,
     "checkpoint_min_step": 4096,
-    "samplers": "top_k;top_p;min_p;temperature",
-    "temp": 0.7,
+    "samplers": "top_k;top_p;temperature",
+    "temp": 1.0,
     "top_p": 0.95,
-    "top_k": 64,
-    "min_p": 0.05
+    "top_k": 64
   },
   {
     "id": "qwen4-heretic-q4-128k",

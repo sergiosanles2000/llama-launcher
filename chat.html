@@ -244,7 +244,7 @@
   </div>
 </header>
 <main id="chat"></main>
-<div class="hint">Enter envia · Shift+Enter salto de linea · Ctrl+V o arrastra imagenes (Vision Qwen4) · Temp/Modelo via /props.</div>
+<div class="hint">Enter envia · Shift+Enter salto de linea · Ctrl+V o arrastra imagenes (Vision Muse / Qwen4) · Temp/Modelo via /props.</div>
 <div class="preview-bar" id="previewBar"></div>
 <footer>
   <input type="file" id="fileInput" accept="image/*" multiple style="display:none">
@@ -257,7 +257,7 @@
   var API = "http://127.0.0.1:8080";
   var MODEL = "muse-glimmer-1.5-30b";
   var CTX = 0;
-  var DEFAULT_TEMP = 0.7;
+  var DEFAULT_TEMP = 1.0;
 
   var chat = document.getElementById("chat");
   var input = document.getElementById("input");

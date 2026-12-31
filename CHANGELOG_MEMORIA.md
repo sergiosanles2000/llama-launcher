@@ -11,9 +11,12 @@
   - Movido `mmproj-qwen4-35b-a3b-bf16.gguf` dentro de `E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL\` y eliminado en `E:\IA\bench\start_llama.ps1` el fallback genérico a la raíz `E:\IA\models` para evitar cruces de `mmproj` entre arquitecturas distintas.
   - Activado `"use_mmproj": true` en `muse-iq4-128k` (`E:\IA\configs.json`, cargado con `--no-mmproj-offload` en RAM DDR5) y añadido `"image"` en `capabilities.input` de `muse-glimmer-1.5-30b` en `C:\Users\gamep\.config\opencode\opencode.json`.
   - **Prueba real multimodal verificada (`:8098/v1/chat/completions`):** imagen PNG reconocida al 100 % (*"Aparece un círculo rojo sobre el fondo blanco."*), **`48,14 tok/s`** en frase corta, consumo en GPU idéntico (`839 MiB` idle → `15.577 MiB` cargado / `15.585 MiB` tras imagen, **`401 / 393 MiB` VRAM libres**, `0` *eviction* WDDM).
-- **Ampliación y calibración empírica de razonamiento en Muse Glimmer 1.5 30B (`0 MiB` VRAM):**
-  - Ajuste de `"reasoning_budget"` a **`4096`** en `configs.json` y `limit.output` a **`32768`** en `opencode.json`.
-  - **Hallazgo crítico en Examen Nivel Frontera (5 pruebas extremas: Tree DP 25 grafos, 5 bugs Staff CLR/concurrencia, Lipograma 10 reglas sin `'E'`, Combinatoria AIME `3x4=546` y Compilador 14 trampas C# 5.0):** en Muse Glimmer 1.5, **`reasoning_effort: "low"` ya es adaptativo** (escala solo de ~150 tokens en tareas simples a ~1.400–2.990 tokens / 30–60 s en problemas extremos) logrando **`98 / 100` a la primera** (`100`, `100`, `90`, `100`, `100`), mientras que `"high"` fuerza >8.000–15.000 tokens de pensamiento (~3–5 min) que pueden agotar `max_tokens` o entrar en bucle. **Regla práctica:** mantener **`low`** fijo por defecto (o `medium` como techo puntual) y evitar `high`/`xhigh` en Muse local.
+- **Restauración de parámetros 100 % originales de fábrica de Meta (`general.sampling.*` del GGUF) y verificación `100 / 100` en `HIGH`:**
+  - Extraídos del header del GGUF los valores nativos exactos de Meta: **`temp: 1.0`**, **`top_p: 0.95`**, **`top_k: 64`** y **`samplers: "top_k;top_p;temperature"`** (eliminados los overrides antiguos `temp: 0.7`, `min_p: 0.05` y `reasoning_budget` en `muse-iq4-128k` de `E:\IA\configs.json`, y actualizado `DEFAULT_TEMP = 1.0` en `E:\IA\chat.html`). Modelo y plantilla Jinja 100 % originales sin modificar.
+  - Ampliado `limit.output` de `16384` a **`32768`** en `C:\Users\gamep\.config\opencode\opencode.json` (Hermes y `chat.html` ya usan `-n -1` sin tope), corrigiendo la causa real de los cortes en `HIGH` (que requiere ~`6.000–9.000` tokens entre pensamiento y respuesta en problemas extremos).
+  - **Verificación real Examen Nivel Frontera con ajustes originales de fábrica:**
+    - **`LOW` (`43,4 s` media):** **`98 / 100`** (`100` Tree DP 25 grafos, `100` 5 bugs Staff CLR, `90` Lipograma 10 reglas sin `'E'`, `100` Combinatoria AIME `3x4=546`, `100` Compilador 14 trampas C# 5.0).
+    - **`HIGH` (`temp=1.0`, margen `32K`):** **`100 / 100` pleno absoluto**, subiendo el Lipograma extremo sin `'E'` de `9/10` a **`10/10 reglas OK`** (`8.755` tok, `0` bucles y `0` cortes).
 
 ---
 
