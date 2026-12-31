@@ -23,8 +23,15 @@
   - Soporte multimodal de visión (botón de clip, `Ctrl+V` y arrastrar/soltar con miniatura y envío `image_url`).
   - Renderizador Markdown seguro (HTML escapado) para bloques ```` ``` ```` con botón **Copiar**, código inline, negritas y listas.
   - Botón para omitir `reasoning_content` antiguo del historial y ahorrar contexto.
-- **Encargo 4 (`E:\IA\bench\tune_qwen4_heretic.py`):**
-  - Creado script autocontenido de benchmark A/B en puerto temporal `8099` (`draft-mtp` `nc29` vs `nc30`, y `--moe-cache-cpu-share` en `[0.0, 0.20, 0.35]`, descartando configs con `< 450 MiB` VRAM libres).
+- **Encargo 4 (`E:\IA\bench\tune_qwen4_heretic.py`) — Resultados A/B reales (`196K`, `-np 3`, `--kv-unified`, `draft-mtp`, `1.227 MiB` VRAM base en reposo):**
+  - **Fase 1 (`nc29` vs `nc30` con `draft-mtp`):**
+    - **`mtp-nc29` (GANADOR):** Prosa **`85,65 t/s`** | Código **`107,27 t/s`** | Prefill 12K `2.091,8 t/s` | **`510 MiB` libres**.
+    - `mtp-nc30`: Prosa `77,54 t/s` | Código `106,69 t/s` | Prefill 12K `2.319,3 t/s` | `1.061 MiB` libres (opción ultra-segura si se abren muchas apps gráficas).
+  - **Fase 2 (`--moe-cache-cpu-share` con `nc29` + `draft-mtp`):**
+    - **`nc29-cs0.00` (GANADOR — ya aplicado en `configs.json`):** Prosa **`81,77 t/s`** | Código **`125,81 t/s`** | Prefill 12K **`2.417,8 t/s`** | **`509 MiB` libres**.
+    - `nc29-cs0.20` (descartado): Prosa `81,37 t/s` | Código `104,51 t/s` | Prefill 12K `2.383,3 t/s` | `503 MiB` libres.
+    - `nc29-cs0.35` (descartado): Prosa `66,67 t/s` | Código `107,60 t/s` | Prefill 12K `2.405,5 t/s` | `503 MiB` libres.
+  - **Conclusión:** mantener `ncmoe: 29`, `spec_type: "draft-mtp"` y sin `--moe-cache-cpu-share` (`0.0`).
 
 ---
 
