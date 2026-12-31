@@ -47,7 +47,7 @@
     "ubatch": 1024,
     "cache_ram_mib": 2560,
     "cache_disk_mib": 12288,
-    "reasoning_budget": 4096,
+    "reasoning_budget": 8192,
     "load_mode": "none",
     "kv_type_k": "q4_0",
     "kv_type_v": "q4_0",
