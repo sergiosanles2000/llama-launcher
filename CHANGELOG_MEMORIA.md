@@ -11,8 +11,9 @@
   - Movido `mmproj-qwen4-35b-a3b-bf16.gguf` dentro de `E:\IA\models\Qwen4-35B-A3B-Uncensored-Heretic-v3-UD-Q4_K_XL\` y eliminado en `E:\IA\bench\start_llama.ps1` el fallback genérico a la raíz `E:\IA\models` para evitar cruces de `mmproj` entre arquitecturas distintas.
   - Activado `"use_mmproj": true` en `muse-iq4-128k` (`E:\IA\configs.json`, cargado con `--no-mmproj-offload` en RAM DDR5) y añadido `"image"` en `capabilities.input` de `muse-glimmer-1.5-30b` en `C:\Users\gamep\.config\opencode\opencode.json`.
   - **Prueba real multimodal verificada (`:8098/v1/chat/completions`):** imagen PNG reconocida al 100 % (*"Aparece un círculo rojo sobre el fondo blanco."*), **`48,14 tok/s`** en frase corta, consumo en GPU idéntico (`839 MiB` idle → `15.577 MiB` cargado / `15.585 MiB` tras imagen, **`401 / 393 MiB` VRAM libres**, `0` *eviction* WDDM).
-- **Ampliación de presupuesto de razonamiento para modo `high` / `xhigh` (`0 MiB` VRAM):**
-  - Subido `"reasoning_budget"` de `8192` a **`24576`** en `muse-iq4-128k` y `qwen4-heretic-q4-128k` (`E:\IA\configs.json`), y `limit.output` de `16384` a **`32768`** en `opencode.json` para que las consultas difíciles en `high`/`xhigh` desarrollen toda la cadena de pensamiento sin truncarse.
+- **Ampliación y calibración empírica de razonamiento en Muse Glimmer 1.5 30B (`0 MiB` VRAM):**
+  - Ajuste de `"reasoning_budget"` a **`4096`** en `configs.json` y `limit.output` a **`32768`** en `opencode.json`.
+  - **Hallazgo crítico en Examen Nivel Frontera (5 pruebas extremas: Tree DP 25 grafos, 5 bugs Staff CLR/concurrencia, Lipograma 10 reglas sin `'E'`, Combinatoria AIME `3x4=546` y Compilador 14 trampas C# 5.0):** en Muse Glimmer 1.5, **`reasoning_effort: "low"` ya es adaptativo** (escala solo de ~150 tokens en tareas simples a ~1.400–2.990 tokens / 30–60 s en problemas extremos) logrando **`98 / 100` a la primera** (`100`, `100`, `90`, `100`, `100`), mientras que `"high"` fuerza >8.000–15.000 tokens de pensamiento (~3–5 min) que pueden agotar `max_tokens` o entrar en bucle. **Regla práctica:** mantener **`low`** fijo por defecto (o `medium` como techo puntual) y evitar `high`/`xhigh` en Muse local.
 
 ---
 
