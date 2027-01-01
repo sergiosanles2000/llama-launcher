@@ -91,19 +91,6 @@ if ($SyncOpenCode) {
             $outLines = New-Object System.Collections.Generic.List[string]
             $cliTools = New-Object System.Collections.Generic.List[string]
 
-            $flushCliTools = {
-                if ($inCliTools) {
-                    if ($nSlots -gt 1) { [void]$cliTools.Add('delegation') }
-                    if ($useVision)    { [void]$cliTools.Add('vision') }
-                    $sortedTools = $cliTools | Sort-Object -Unique
-                    foreach ($st in $sortedTools) {
-                        [void]$outLines.Add("    - $st")
-                    }
-                    $cliTools.Clear()
-                    $inCliTools = $false
-                }
-            }
-
             foreach ($ln in $cfgLines) {
                 if ($inCliTools) {
                     if ($ln -match '^\s{4}-\s+(\S+)\s*$') {
@@ -113,7 +100,14 @@ if ($SyncOpenCode) {
                         }
                         continue
                     } else {
-                        & $flushCliTools
+                        if ($nSlots -gt 1) { [void]$cliTools.Add('delegation') }
+                        if ($useVision)    { [void]$cliTools.Add('vision') }
+                        $sortedTools = $cliTools | Sort-Object -Unique
+                        foreach ($st in $sortedTools) {
+                            [void]$outLines.Add("    - $st")
+                        }
+                        $cliTools.Clear()
+                        $inCliTools = $false
                     }
                 }
 
@@ -148,7 +142,16 @@ if ($SyncOpenCode) {
                     [void]$outLines.Add($ln)
                 }
             }
-            & $flushCliTools
+            if ($inCliTools) {
+                if ($nSlots -gt 1) { [void]$cliTools.Add('delegation') }
+                if ($useVision)    { [void]$cliTools.Add('vision') }
+                $sortedTools = $cliTools | Sort-Object -Unique
+                foreach ($st in $sortedTools) {
+                    [void]$outLines.Add("    - $st")
+                }
+                $cliTools.Clear()
+                $inCliTools = $false
+            }
 
             $cfgTxt = $outLines -join $nl
             Set-Content -LiteralPath $hCfg -Value $cfgTxt -Encoding UTF8 -NoNewline

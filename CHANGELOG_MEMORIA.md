@@ -4,7 +4,24 @@
 
 ---
 
-## 2026-12-31 (tarde) — Activada Visión (`mmproj Q8_0` en RAM, `0 MiB` VRAM) + `reasoning_budget: 24576` en Muse Glimmer 1.5 30B
+## 2026-12-31 (noche) - Reparado `config.yaml` corrupto de Hermes Agent (error "Chat no disponible" con el modelo local)
+
+- **Síntoma:** Hermes Agent mostraba `Chat no disponible: JsonRpcGatewayError: internal error` al usar el modelo local `muse-glimmer-1.5-30b`.
+- **Diagnóstico (logs `C:\Users\gamep\AppData\Local\hermes\logs\`):**
+  - `errors.log`, `agent.log` y `gateway.log` repetían `Failed to process config.yaml - falling back to .env / gateway.json` y `TerminalPolicyUnavailable: cannot parse C:\Users\gamep\AppData\Local\hermes\config.yaml`, con error YAML en la línea 83 (`expected <block end>, but found '<block mapping start>'` en `cli:`).
+  - Causa: `config.yaml` (modificado a las 20:31:05, al arrancar el runtime local) tenía cientos de líneas `- vision` inyectadas entre medias con indentación rota.
+  - **El modelo local NO fallaba:** `llama-server` (PID 17260, arrancado a las 20:31:05) escuchaba en `127.0.0.1:8080` y `/v1/models` devolvía correctamente `muse-glimmer-1.5-30b` (Glimmer 1.5 30B IQ4_XS, contexto 131072, multimodal texto/imagen/vídeo).
+  - Los `unauthorized: Invalid API Key` de `logs\llama-server.log` eran del 17/12 (arranque antiguo), no del fallo actual.
+- **Reparación aplicada en `C:\Users\gamep\AppData\Local\hermes\config.yaml`:**
+  - Backup del archivo corrupto en `C:\Users\gamep\AppData\Local\hermes\config.yaml.corrupt-20261231`.
+  - Eliminadas las líneas `- vision` inyectadas (incluidas las anomalías de `known_plugin_toolsets` / `known_builtin_toolsets`) conservando los ajustes nuevos: `browser.real_profile_autoclose: true`, `browser.cdp_url: http://127.0.0.1:9222`, thresholds de `compression` (`threshold_tokens: 102236`, `proactive_prune_tokens: 85196`), `_config_version: 61`, etc.
+  - Validado con Python `yaml.safe_load`: **YAML OK** (146 líneas). Configuración de modelo intacta: `default: muse-glimmer-1.5-30b`, `provider: llama`, `base_url: http://127.0.0.1:8080/v1`, `api_mode: chat_completions`.
+- **Pendiente del usuario:** reiniciar Hermes Agent para que recargue el `config.yaml` reparado. No es necesario tocar `llama-server` (está sano).
+- **Nota de memoria:** a partir de ahora, todo lo que se haga en este entorno debe quedar documentado en este archivo (`E:\IA\CHANGELOG_MEMORIA.md`).
+
+---
+
+## 2026-12-31 (tarde) - Activada Visión (`mmproj Q8_0` en RAM, `0 MiB` VRAM) + `reasoning_budget: 24576` en Muse Glimmer 1.5 30B
 
 - **Visión multimodal activada en `muse-iq4-128k` (`0 MiB` de VRAM extra):**
   - Descargado `unsloth/Muse-Glimmer-1.5-30B-GGUF` → `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` (`1.960,08 MB` / `1,91 GiB`) directamente en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ4_XS\`.
@@ -55,6 +72,7 @@
 - **Hotfix crítico en `E:\IA\bench\start_llama.ps1` (`-SyncOpenCode`):**
   - El regex multilínea `(?ms)(^providers:.*(?:\s+.*\r?\n)*?...)` provocaba *catastrophic backtracking* en .NET Regex y dejaba colgado el arranque antes de lanzar `llama-server.exe`.
   - Sustituido por parser lineal línea a línea (O(n), `< 10 ms`) para sincronizar `model.default`, `providers.llama.model`, `threshold`, `threshold_tokens`, `proactive_prune_tokens`, `idle_compact_after_seconds: 0`, `delegation` y `vision`.
+  - **2027-01-01 Hotfix:** el bloque `& $flushCliTools` corría en un ámbito hijo de PowerShell, por lo que `$inCliTools = $false` no se propagaba fuera e insertaba `- vision` en el resto de `hermes\config.yaml` (rompiendo el YAML). Se ha integrado el volcado en línea dentro del bucle principal y se ha reparado `hermes\config.yaml` (validado con `yaml.safe_load`).
 
 ---
 
