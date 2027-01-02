@@ -45,6 +45,11 @@
   - Añadido **`muse-iq3-dflash-128k`** como **primer perfil (por defecto)** con `draft_n_max: 8`, `spec_type: "draft-dflash2,ngram-mod"`, `alias: "muse-glimmer-1.5-30b"` (mismo alias: Hermes y OpenCode no requieren cambios).
   - Conservados intactos `muse-iq4-128k` (actualizado `label` con aviso `~51-55 t/s, ~200 MiB libres (riesgo eviction)`) y `qwen4-heretic-q4-128k` (3 slots para subagentes en paralelo).
   - Scripts de benchmark (`bench\tune_muse_dflash.py`, `bench\quality_muse.py`, `bench\repro_dflash500.py`) quedan sin versionar en git por la lista blanca estricta de `.gitignore`.
+- **Prueba real en `HIGH` y `XHIGH` (`muse-iq3-dflash-128k`, `max_tokens=32768`, `temp=1.0` de fábrica):**
+  - `[high] T4_mod13`: **OK (`3`)** | `finish=stop` | `607` tok | **`106,1 t/s`** | **`6,0 s`**.
+  - `[high] T5_csharp5_primes`: **OK** (compila C# 5.0) | `finish=stop` | `1.196` tok | **`107,9 t/s`** | **`11,2 s`**.
+  - `[high] T6_lipograma_mar`: `FAIL` (`4` letras `e`, `15` palabras) | `finish=stop` | `16.421` tok | **`240,7 t/s`** | **`68,4 s`** (`0` cortes, `0` bucles).
+  - `[xhigh] T6_lipograma_mar`: **OK (`0` `e`, `54` palabras)** | `finish=stop` | **`31.025` tok** (`82.803` chars de *thinking*) | **`290,3 t/s`** | **`107,2 s`** (muy cerca del techo `limit.output: 32768` de OpenCode; en Hermes/chat.html no hay tope).
 
 ---
 
