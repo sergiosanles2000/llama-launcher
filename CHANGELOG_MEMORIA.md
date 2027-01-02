@@ -50,6 +50,15 @@
   - `[high] T5_csharp5_primes`: **OK** (compila C# 5.0) | `finish=stop` | `1.196` tok | **`107,9 t/s`** | **`11,2 s`**.
   - `[high] T6_lipograma_mar`: `FAIL` (`4` letras `e`, `15` palabras) | `finish=stop` | `16.421` tok | **`240,7 t/s`** | **`68,4 s`** (`0` cortes, `0` bucles).
   - `[xhigh] T6_lipograma_mar`: **OK (`0` `e`, `54` palabras)** | `finish=stop` | **`31.025` tok** (`82.803` chars de *thinking*) | **`290,3 t/s`** | **`107,2 s`** (muy cerca del techo `limit.output: 32768` de OpenCode; en Hermes/chat.html no hay tope).
+- **Prueba multi-slot `--kv-unified` (`E:\IA\bench\test_muse_multislot.py`, `IQ3_S + DFlash-2 n=8`, `reasoning_effort="low"`):**
+
+| Caso | `ctx` | `np` | 1 req (t/s) | 2 req A/B (t/s) | 2 req comb (t/s) | VRAM idle (MiB) | VRAM min (MiB) | Estado |
+|---|---:|---:|---:|---:|---:|---:|---:|---|
+| `128k-np2` | 131.072 | 2 | 102,9 | 74,2 / 53,5 | 104,5 | 739 | 655 | OK |
+| **`128k-np3`** | **131.072** | **3** | **128,3** | **123,9 / 59,6** | **116,1** | **703** | **619** | **APLICADO** |
+| `196k-np3` | 196.608 | 3 | 99,7 | 101,3 / 61,3 | 118,8 | 473 | 387 | Descartado (`<520`) |
+
+  - Activados `"n_slots": 3`, `"kv_unified": true`, `"kv_unified_per_slot": 131072` y `"kv_unified_preempt": true` en `muse-iq3-dflash-128k` (`E:\IA\configs.json`). `start_llama.ps1 -SyncOpenCode` activa automáticamente `delegation` en Hermes al arrancar con `n_slots > 1`.
 
 ---
 
