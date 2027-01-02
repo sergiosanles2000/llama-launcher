@@ -4,6 +4,50 @@
 
 ---
 
+## 2027-01-02 — A/B Muse Glimmer 1.5 30B `IQ3_S + DFlash-2` vs `IQ4_XS` (nuevo perfil por defecto `muse-iq3-dflash-128k`)
+
+- **Objetivo:** comprobar con datos reales si bajar de `IQ4_XS` (14,5 GB) a `IQ3_S` (11,9 GB) y añadir **`DFlash-2 Q4_0`** (1,5 GB) en GPU permite acelerar Muse Glimmer 1.5 30B manteniendo calidad y margen VRAM (`>= 520 MiB`).
+- **Archivos descargados en `E:\IA\models\Muse-Glimmer-1.5-30B-Uncensored-IQ3_S\` (sin borrar `IQ4_XS` ni `Qwen4`):**
+  - `Muse-Glimmer-1.5-30B-Uncensored-IQ3_S.gguf` (`12.524.102.336` bytes / `11.943,91 MiB`).
+  - `dflash-Muse-Glimmer-1.5-30B-Q4_0.gguf` (`1.573.620.736` bytes / `1.500,72 MiB`).
+  - Copiado `mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf` (`1.960,08 MiB`, en RAM con `--no-mmproj-offload`).
+- **Benchmark de velocidad y VRAM (`E:\IA\bench\tune_muse_dflash.py`, `128K`, `temp=1.0`, `enable_thinking=false`):**
+
+| Caso | Draft | `n_max` | `np` | Prosa ES (t/s) | Código C# (t/s) | Prefill 12K (t/s) | 18,6K PP (t/s) | 18,6K Gen (t/s) | VRAM idle (MiB) | VRAM min (MiB) | Estado |
+|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| `iq4-ngram` | `ngram-mod` | 0 | 1 | 50,79 | 55,05 | 2.274,0 | 2.178,3 | 52,73 | 210 | 194 | VRAM baja (`<520 MiB`) |
+| `iq3-ngram` | `ngram-mod` | 0 | 1 | 57,34 | 60,25 | 1.994,3 | 1.860,7 | 86,50 | 2.648 | 2.632 | OK |
+| **`iq3-dflash-n8`** | `dflash2+ngram` | 8 | 1 | **81,74** | 73,88 | 1.828,7 | 1.784,1 | 100,41 | 1.012 | **920** | **GANADOR** |
+| `iq3-dflash-n4` | `dflash2+ngram` | 4 | 1 | 72,66 | 67,32 | 1.922,3 | 1.856,2 | 101,35 | 1.011 | 921 | OK |
+| `iq3-dflash-n12` | `dflash2+ngram` | 12 | 1 | 76,94 | 77,07 | 1.895,8 | 1.824,8 | 185,28 | 1.011 | 919 | OK |
+
+  - Nota: no se probó `-np 2` (`C5`) porque ningún caso DFlash superó los `1.200 MiB` libres (máx. `921 MiB`).
+  - **Aviso VRAM de `muse-iq4-128k`:** con el entorno actual dejó solo **`194–210 MiB` libres** (por debajo del umbral de `520 MiB`, riesgo de *WDDM eviction*); actualizado su `label` en `configs.json`.
+- **Batería automatizada de calidad (`E:\IA\bench\quality_muse.py`, 6 pruebas × 3 = 18, `reasoning_effort="low"`, `temp=1.0`, `max_tokens=6000`):**
+
+| Prueba | `IQ4_XS` | `IQ3_S-dflash-n8` |
+|---|---:|---:|
+| `T1_div3o5` (`400`) | 3/3 | 3/3 |
+| `T2_domino_2x12` (`233`) | 3/3 | 3/3 |
+| `T3_dia_1000` (`martes`) | 3/3 | 3/3 |
+| `T4_mod13` (`3`) | 3/3 | 2/3 (`r2` HTTP 500) |
+| `T5_csharp5_primes` (compila `csc.exe` C# 5.0) | 3/3 | 3/3 |
+| `T6_lipograma_mar` (≥50 palabras sin `e`) | 0/3 (6–11 `e`) | 0/3 (1–4 `e`) |
+| **TOTAL** | **15/18** | **14/18** |
+
+  - Con `reasoning_effort="low"` (uso real), `IQ3_S + DFlash-2 (n=8)` duplicó la velocidad de `IQ4_XS` (`T5` C#: `129,2–136,5 t/s` vs `52,9–69,0 t/s`; `T1–T4`: `85,5–156,2 t/s` vs `46,8–72,9 t/s`).
+  - `T6` (lipograma sin `e`) lo suspenden ambos modelos (no discrimina; `IQ3_S` incluso cometió menos fallos: 1–4 letras `e` vs 6–11 en `IQ4_XS`).
+  - El único fallo de `IQ3_S` frente a `IQ4_XS` en `T1–T5` fue un HTTP 500 puntual en `T4 r2`, sin ninguna respuesta errónea.
+- **Reproducción del HTTP 500 y comparativa `n8` vs `n12` con `reasoning_effort="low"` (`E:\IA\bench\repro_dflash500.py`, 4 rondas × T1–T5 = 20 peticiones/config):**
+  - **`n8`:** **0** HTTP 500 · **20/20 (100,0 %)** aciertos · media OK **`128,78 t/s`** · media `T5` C# **`144,73 t/s`** (picos `164,1 t/s`).
+  - **`n12`:** **1** HTTP 500 (`"The model produced output that does not match the expected peg-native format"`, del parser de salida, **no** de DFlash) · **18/20 (90,0 %)** aciertos · media OK **`132,81 t/s`** (+3,1 %, `<5 %` sobre `n8`) · media `T5` C# **`164,61 t/s`** (pico `231,3 t/s`).
+- **Decisión aplicada en `E:\IA\configs.json`:**
+  - Añadido **`muse-iq3-dflash-128k`** como **primer perfil (por defecto)** con `draft_n_max: 8`, `spec_type: "draft-dflash2,ngram-mod"`, `alias: "muse-glimmer-1.5-30b"` (mismo alias: Hermes y OpenCode no requieren cambios).
+  - Conservados intactos `muse-iq4-128k` (actualizado `label` con aviso `~51-55 t/s, ~200 MiB libres (riesgo eviction)`) y `qwen4-heretic-q4-128k` (3 slots para subagentes en paralelo).
+  - Scripts de benchmark (`bench\tune_muse_dflash.py`, `bench\quality_muse.py`, `bench\repro_dflash500.py`) quedan sin versionar en git por la lista blanca estricta de `.gitignore`.
+
+---
+
 ## 2026-12-31 (noche) - Reparado `config.yaml` corrupto de Hermes Agent (error "Chat no disponible" con el modelo local)
 
 - **Síntoma:** Hermes Agent mostraba `Chat no disponible: JsonRpcGatewayError: internal error` al usar el modelo local `muse-glimmer-1.5-30b`.
